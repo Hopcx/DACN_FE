@@ -7,6 +7,8 @@ import { getTeacherClassAnalysis } from '../../services/classService'
 import { rankingErrorMessage } from '../../services/classRanking'
 import { formatPercent, hardEmptyText, rateTone, reportNotes, scopeText } from '../../services/classReport'
 import { formatQuestionTime } from '../../services/questionTimer'
+import MasteryBar from '../../components/analysis/MasteryBar'
+import { masteryNote } from '../../services/itemAnalysis'
 
 // To-be T12 (Q13b): báo cáo lớp — theo chương và câu hay sai. Tải khi mở tab; đổi lớp thì tạo lại (key).
 export default function ClassReportTab({ classId }) {
@@ -56,6 +58,20 @@ export default function ClassReportTab({ classId }) {
           : <Popover title={`Học viên "Yếu" (${value})`} trigger="click" content={<ul className="class-report__weak">
             {row.weakStudents.map((s) => <li key={s.userId}>{s.fullName} <span className="muted">({s.userName})</span></li>)}
           </ul>}><Button size="small" type="link" danger aria-label={`Xem ${value} học viên Yếu`}>{value}</Button></Popover> },
+      ]} />
+
+    {/* To-be T22 (Q22-5): thành thạo của lớp theo tag, có khoảng tin cậy */}
+    <h3 className="page-section-title mt-4">Theo tag</h3>
+    <Typography.Paragraph type="secondary">{masteryNote(data?.mastery)} Học viên “Yếu” ở tag: mức ước tính của riêng học viên đó là Yếu.</Typography.Paragraph>
+    <Table rowKey="tagId" size="small" pagination={false} loading={loading} dataSource={data?.tags || []}
+      scroll={{ x: 760 }} locale={{ emptyText: 'Chưa có câu nào được gắn tag' }} columns={[
+        { title: 'Tag', dataIndex: 'name', render: (value, row) => <span><strong>{value}</strong>{row.hidden && <span className="muted"> (đã ẩn)</span>}</span> },
+        { title: 'Số câu đã làm', dataIndex: 'answers', width: 120, align: 'right' },
+        { title: 'Thành thạo của lớp', key: 'mastery', width: 380, render: (_, row) => <MasteryBar mastery={row.mastery} /> },
+        { title: 'Học viên "Yếu"', dataIndex: 'weakCount', width: 140, align: 'right', render: (value, row) => value === 0 ? '0'
+          : <Popover title={`Học viên "Yếu" (${value})`} trigger="click" content={<ul className="class-report__weak">
+            {row.weakStudents.map((s) => <li key={s.userId}>{s.fullName} <span className="muted">({s.userName})</span></li>)}
+          </ul>}><Button size="small" type="link" danger aria-label={`Xem ${value} học viên Yếu ở tag`}>{value}</Button></Popover> },
       ]} />
 
     <h3 className="page-section-title mt-4">Câu hay sai</h3>

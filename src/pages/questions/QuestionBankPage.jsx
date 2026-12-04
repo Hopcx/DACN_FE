@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Alert, Button, Checkbox, Col, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Switch, Table, Tag, Tooltip,
   Typography } from 'antd'
-import { DeleteOutlined, DownloadOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined, FileExcelOutlined,
+import { BarChartOutlined, DeleteOutlined, DownloadOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined, FileExcelOutlined,
   PaperClipOutlined, PlusOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons'
 import PageHeader from '../../components/ui/PageHeader'
 import PageCard from '../../components/ui/PageCard'
 import StatusTag from '../../components/ui/StatusTag'
 import QuestionMediaPanel from './QuestionMediaPanel'
+import QuestionStatisticsModal from './QuestionStatisticsModal'
 import { LoadError, TableEmpty } from '../../components/ui/PageState'
 import { getApiError, toLoadError } from '../../api/response'
 import { createQuestion, createTag, deleteQuestion, downloadQuestionTemplate, getChapters, getQuestionLevels, getQuestionsPage,
@@ -48,6 +49,7 @@ export default function QuestionBankPage() {
   const [importFile, setImportFile] = useState(null)
   const [importErrors, setImportErrors] = useState([])
   const [importNotice, setImportNotice] = useState('')
+  const [statsQuestion, setStatsQuestion] = useState(null)   // To-be T22: thống kê chất lượng câu
   const [exportErrors, setExportErrors] = useState([])
   const [exportNotice, setExportNotice] = useState('')   // To-be T18: số câu thuộc đoạn bị bỏ khi xuất Excel
   const [exporting, setExporting] = useState(false)
@@ -306,10 +308,12 @@ export default function QuestionBankPage() {
               : item.questionTypeId === MATCHING_TYPE ? item.answers?.map((x) => `${x.content} ↔ ${x.matchContent}`).join(' · ')
               : item.questionTypeId === STATEMENTS_TYPE ? item.answers?.map((x) => `${x.content} (${x.isCorrect ? 'Đ' : 'S'})`).join(' · ')
               : item.answers?.map((x) => `${x.content}${x.isCorrect ? ' ✓' : ''}`).join(' · ') },
-          { title: 'Thao tác', key: 'actions', width: 170, render: (_, item) => item.isUsedInExam
-            ? <StatusTag tone="info">Đã dùng trong đề</StatusTag>
+          { title: 'Thao tác', key: 'actions', width: 250, render: (_, item) => item.isUsedInExam
+            ? <div className="page-actions"><StatusTag tone="info">Đã dùng trong đề</StatusTag>
+              <Button size="small" icon={<BarChartOutlined />} onClick={() => setStatsQuestion(item)}>Thống kê</Button></div>
             : <div className="page-actions">
               <Button size="small" icon={<EditOutlined />} onClick={() => showForm(item)}>Sửa</Button>
+              <Button size="small" icon={<BarChartOutlined />} onClick={() => setStatsQuestion(item)}>Thống kê</Button>
               {item.status !== 255
                 ? <Popconfirm title="Ẩn câu hỏi này?" onConfirm={() => remove(item.id)}>
                   <Button size="small" danger icon={<EyeInvisibleOutlined />}>Ẩn</Button></Popconfirm>
@@ -507,5 +511,6 @@ export default function QuestionBankPage() {
         </Form.Item>
       </Form>
     </Modal>
+    <QuestionStatisticsModal question={statsQuestion} onClose={() => setStatsQuestion(null)} />
   </section>
 }

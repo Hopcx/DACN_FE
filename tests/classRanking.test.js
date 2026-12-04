@@ -40,6 +40,7 @@ test('rankingErrorMessage maps ranking codes, else fallback', () => {
   const error = (message) => ({ response: { data: { message } } })
   assert.match(rankingErrorMessage(error('CLASS_TOO_LARGE'), 'x'), /500 học viên/)
   assert.match(rankingErrorMessage(error('CLASS_NOT_FOUND'), 'x'), /không còn là thành viên/)
+  assert.match(rankingErrorMessage(error('SCHEDULE_NOT_COUNTED'), 'x'), /không còn được tính/)
   assert.equal(rankingErrorMessage(error('OTHER'), 'fallback'), 'fallback')
   assert.equal(rankingErrorMessage(null, 'fallback'), 'fallback')
 })

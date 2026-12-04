@@ -35,6 +35,9 @@ export const getTeacherClassRanking = async (classId) => readPayload(await axios
 export const getMyClassRanking = async (classId) => readPayload(await axiosClient.get(`/student/classes/${classId}/ranking`))
 // To-be T12: báo cáo lớp (theo chương, câu hay sai)
 export const getTeacherClassAnalysis = async (classId) => readPayload(await axiosClient.get(`/teacher/classes/${classId}/analysis`))
+// To-be T22 (Q22-2/3): chất lượng câu hỏi của lớp; scheduleId tùy chọn (một lịch được tính)
+export const getTeacherClassItemAnalysis = async (classId, scheduleId) => readPayload(await axiosClient.get(`/teacher/classes/${classId}/item-analysis`,
+  { params: scheduleId ? { scheduleId } : undefined }))
 // To-be T13: xuất báo cáo lớp (.xlsx); tên file theo Content-Disposition của BE
 export async function downloadClassReport(classId, fallbackName) {
   try {
