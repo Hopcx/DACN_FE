@@ -18,6 +18,8 @@ import { ItemAnswerInput, ItemAnswerReview } from '../../components/question/Ite
 import GroupPassage from '../../components/question/GroupPassage'
 import { groupOf, groupRange } from '../../services/questionGroupView'
 import { ShortAnswerInput, ShortAnswerReview } from '../../components/question/ShortAnswer'
+import ReviewScore from '../../components/question/ReviewScore'
+import { createTimer, focusQuestion, formatPoints, setVisible, totalsAt, unsentMs, withTimes } from '../../services/questionTimer'
 
 const LETTERS = 'ABCDEFGHIJ'
 const AUTOSAVE_MS = 15000
@@ -64,6 +66,15 @@ export default function PracticeSessionPage() {
   const [clock, setClock] = useState(null)
   const [tick, setTick] = useState(0)
   const finishRef = useRef(null)
+  // T21 (QT21-5): thời gian từng câu đang hiện trên màn hình; sentTimes = tổng đã gửi ở lần lưu gần nhất
+  const timerRef = useRef(createTimer())
+  // Review T21 N2: câu đang được đếm — để tải lại phiên (load) vẫn đếm tiếp câu đang xem
+  const timedIdRef = useRef(null)
+  const sentTimesRef = useRef({})
+  const timedPayload = (questions) => {
+    const totals = totalsAt(timerRef.current, performance.now())
+    return { body: withTimes(toPayload(questions, choices), totals), totals }
+  }
   const autoFinishRef = useRef(false)
 
   const load = useCallback(async () => {
@@ -71,6 +82,7 @@ export default function PracticeSessionPage() {
     try {
       const data = await getPractice(id)
       setSession(data); setChoices(toDraft(data.answers)); setDirty(false)
+      timerRef.current = focusQuestion(createTimer(data.answers), data.state === 'inProgress' ? timedIdRef.current : null, performance.now(), document.visibilityState !== 'hidden'); sentTimesRef.current = { ...timerRef.current.totals }
       setClock({ serverNow: data.serverNow, at: performance.now() }); setTick(performance.now())
       setReview(data.state === 'finished' ? await getPracticeReview(id) : null)
     } catch (failure) { setError(practiceErrorMessage(failure)) }
@@ -102,11 +114,14 @@ export default function PracticeSessionPage() {
     setError(message)
   }
 
-  const save = async () => {
-    if (!session || busy || !dirty || session.state !== 'inProgress') return session
+  // T21: force = lưu cả khi đáp án không đổi nhưng còn thời gian làm câu chưa gửi (trước khi nộp)
+  const save = async (force = false) => {
+    if (!session || busy || (!dirty && !force) || session.state !== 'inProgress') return session
     setBusy(true)
     try {
-      const saved = await savePractice(id, session.revision, toPayload(session.questions, choices))
+      const { body, totals } = timedPayload(session.questions)
+      const saved = await savePractice(id, session.revision, body)
+      sentTimesRef.current = totals
       const next = { ...session, revision: saved.revision, answers: saved.answers }
       setSession(next); setDirty(false); setError('')
       return next
@@ -145,7 +160,9 @@ export default function PracticeSessionPage() {
       // Có thay đổi chưa lưu: lưu cả nháp trước (cập nhật revision ngay để lỗi check sau đó không để lại revision cũ),
       // rồi kiểm tra câu này với lựa chọn hiện tại
       if (dirty) {
-        const saved = await savePractice(id, session.revision, toPayload(session.questions, choices))
+        const { body, totals } = timedPayload(session.questions)
+        const saved = await savePractice(id, session.revision, body)
+        sentTimesRef.current = totals
         base = { ...session, revision: saved.revision, answers: saved.answers }
         setSession(base); setDirty(false)
       }
@@ -171,7 +188,12 @@ export default function PracticeSessionPage() {
   const finish = async () => {
     if (busy) return false
     setConfirmOpen(false)
-    const latest = dirty ? await save() : session
+    const pendingTime = unsentMs(totalsAt(timerRef.current, performance.now()), sentTimesRef.current) > 0
+    // Review T21 N4: đáp án chưa lưu → phải lưu được mới nộp (như trước). Chỉ còn thời gian làm câu chưa gửi → thử lưu,
+    // lỗi thì vẫn nộp với bản nháp đang có (thời gian chỉ để phân tích, không được chặn việc nộp bài)
+    let latest = session
+    if (dirty) latest = await save(true)
+    else if (pendingTime) latest = (await save(true)) || session
     if (!latest) return true
     setBusy(true)
     try {
@@ -218,12 +240,33 @@ export default function PracticeSessionPage() {
   const flagToggle = (questionId) => { setKept((old) => keptAfterToggle(old, flags, questionId, finished && onlyFlagged)); toggleFlag(questionId) }
   const index = Math.min(current, Math.max(0, items.length - 1))
   const checkedMap = toCheckedMap(session?.checked)
-  const reviewMap = Object.fromEntries((review?.questions || []).map((x) => [x.id, { isCorrect: x.isCorrect }]))
+  const reviewMap = Object.fromEntries((review?.questions || []).map((x) => [x.id, { isCorrect: x.isCorrect, scoreFraction: x.scoreFraction, timeMs: x.timeMs }]))
   const number = items[index]?.number
   const question = items[index]?.question
   const answered = (session?.questions || []).filter((q) => hasAnswer(choices[q.id])).length
   const perQuestion = session?.revealMode === 'perQuestion'
   const result = question && !finished ? checkedMap[question.id] : null
+  // T21: đổi câu đang xem → chốt thời gian câu cũ; phiên đã nộp / rời trang → dừng đếm
+  const timedQuestionId = session?.state === 'inProgress' ? question?.id : null
+  useEffect(() => {
+    timedIdRef.current = timedQuestionId
+    timerRef.current = focusQuestion(timerRef.current, timedQuestionId, performance.now(), document.visibilityState !== 'hidden')
+    // Còn ≥ 10 giây chưa gửi → đánh dấu cần lưu (tự lưu sau AUTOSAVE_MS) dù đáp án không đổi
+    if (timedQuestionId && unsentMs(totalsAt(timerRef.current, performance.now()), sentTimesRef.current) >= 10000) setDirty(true)
+  }, [timedQuestionId])
+  // Review T21 N3: ngồi lâu ở một câu (vd. câu cuối) — cứ 15 giây kiểm thời gian chưa gửi, ≥ 10 giây thì đánh dấu cần lưu
+  useEffect(() => {
+    if (!timedQuestionId) return undefined
+    const timer = window.setInterval(() => {
+      if (unsentMs(totalsAt(timerRef.current, performance.now()), sentTimesRef.current) >= 10000) setDirty(true)
+    }, 15000)
+    return () => window.clearInterval(timer)
+  }, [timedQuestionId])
+  useEffect(() => {
+    const onVisibility = () => { timerRef.current = setVisible(timerRef.current, document.visibilityState !== 'hidden', performance.now()) }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => { document.removeEventListener('visibilitychange', onVisibility); timerRef.current = focusQuestion(timerRef.current, null, performance.now()) }
+  }, [])
 
   return <section className="page-body attempt-page">
     <div className="attempt-topbar">
@@ -248,7 +291,10 @@ export default function PracticeSessionPage() {
         </div>}
         <div className="attempt-head__stats">
           {finished
-            ? <span>Kết quả: <strong className="practice-score">{session.correctCount}/{session.questionCount}</strong> câu đúng</span>
+            ? <span>Kết quả: <strong className="practice-score">{session.correctCount}/{session.questionCount}</strong> câu đúng
+              {/* T21: điểm (chấm từng phần) khi khác số câu đúng */}
+              {session.score != null && Number(session.score) !== session.correctCount &&
+                <span className="practice-points"> · điểm <strong>{formatPoints(session.score)}/{session.questionCount}</strong></span>}</span>
             : <span>Bản nháp #{session.revision}{dirty ? ' · chưa lưu' : ' · đã lưu'}</span>}
           <StatusTag tone={finished ? 'success' : timeUp ? 'warning' : 'info'}>{finished ? 'Đã nộp' : timeUp ? 'Hết giờ' : 'Đang làm'}</StatusTag>
         </div>
@@ -288,8 +334,9 @@ export default function PracticeSessionPage() {
             {isShortAnswer(question) && <Tag className="ml-2" color="purple">Điền ngắn</Tag>}
             {isMatching(question) && <Tag className="ml-2" color="geekblue">Ghép cặp</Tag>}
             {isStatements(question) && <Tag className="ml-2" color="cyan">Đúng/Sai từng mệnh đề</Tag>}
-            {(result || finished) && <Tag className="ml-2" color={(result || reviewMap[question.id])?.isCorrect ? 'green' : 'red'}>
-              {(result || reviewMap[question.id])?.isCorrect ? 'Đúng' : 'Sai'}</Tag>}</span>}>
+            {/* T21: Đúng / Đúng một phần / Sai (+ thời gian làm câu khi xem lại) */}
+            {(result || finished) && <ReviewScore isCorrect={(result || reviewMap[question.id])?.isCorrect}
+              scoreFraction={(result || reviewMap[question.id])?.scoreFraction} timeMs={finished ? reviewMap[question.id]?.timeMs : null} />}</span>}>
           {/* To-be T18: đoạn dùng chung phía trên câu con */}
           <GroupPassage group={groupOf(finished ? review?.groups : session?.groups, question)} range={groupRange(allItems, question.groupId)}
             onMediaError={retryMedia} />

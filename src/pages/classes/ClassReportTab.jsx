@@ -6,6 +6,7 @@ import { getApiError } from '../../api/response'
 import { getTeacherClassAnalysis } from '../../services/classService'
 import { rankingErrorMessage } from '../../services/classRanking'
 import { formatPercent, hardEmptyText, rateTone, reportNotes, scopeText } from '../../services/classReport'
+import { formatQuestionTime } from '../../services/questionTimer'
 
 // To-be T12 (Q13b): báo cáo lớp — theo chương và câu hay sai. Tải khi mở tab; đổi lớp thì tạo lại (key).
 export default function ClassReportTab({ classId }) {
@@ -74,6 +75,9 @@ export default function ClassReportTab({ classId }) {
         { title: 'Tỉ lệ đúng', dataIndex: 'rate', width: 100, align: 'right', render: (value) => <StatusTag tone="danger">{formatPercent(value)}</StatusTag> },
         { title: 'Đáp án nhiễu', dataIndex: 'distractor', width: 200, render: (value, row) => value
           ? <span>{value} <span className="muted">({row.distractorCount} lần)</span></span> : '—' },
+        // T21: điểm trung bình câu (tính cả đúng một phần) và thời gian trung vị làm câu
+        { title: 'Điểm TB câu', dataIndex: 'averageScore', width: 110, align: 'right', render: (value) => value == null ? '—' : formatPercent(value) },
+        { title: 'Thời gian trung vị', dataIndex: 'medianTimeMs', width: 140, align: 'right', render: (value) => formatQuestionTime(value) ?? '—' },
       ]} />
   </div>
 }

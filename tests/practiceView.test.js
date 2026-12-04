@@ -38,6 +38,10 @@ test('draft/payload helpers, palette state, result label', () => {
   assert.equal(paletteState('b', { b: ['y'] }, {}), 'answered')
   assert.equal(resultLabel({ state: 'finished', correctCount: 4, questionCount: 5 }), '4/5')
   assert.equal(resultLabel({ state: 'inProgress', correctCount: null, questionCount: 5 }), '—')
+  // T21: đúng một phần → thêm điểm; điểm bằng số câu đúng (hoặc bài cũ không có điểm) → như cũ
+  assert.equal(resultLabel({ state: 'finished', correctCount: 3, questionCount: 5, score: 3.5 }), '3/5 · 3,5 điểm')
+  assert.equal(resultLabel({ state: 'finished', correctCount: 3, questionCount: 5, score: 3 }), '3/5')
+  assert.equal(resultLabel({ state: 'finished', correctCount: 3, questionCount: 5, score: null }), '3/5')
 })
 
 test('asUtc adds Z only when the timestamp has no offset', async () => {
