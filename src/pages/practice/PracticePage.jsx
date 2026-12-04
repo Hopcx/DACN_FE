@@ -186,7 +186,7 @@ export default function PracticePage() {
           { title: 'Chế độ', dataIndex: 'revealMode', width: 120, render: (value) => MODE_LABELS[value] || value },
           { title: 'Trạng thái', dataIndex: 'state', width: 120,
             render: (value) => <StatusTag tone={value === 'finished' ? 'success' : value === 'expired' ? 'warning' : 'info'}>{STATE_LABELS[value] || value}</StatusTag> },
-          { title: 'Kết quả', key: 'result', width: 100, align: 'center', render: (_, row) => resultLabel(row) },
+          { title: 'Kết quả', key: 'result', width: 150, align: 'center', render: (_, row) => resultLabel(row) },
           { title: 'Tạo lúc', dataIndex: 'createdAtUtc', width: 160, render: (value) => formatScheduleTime(asUtc(value), 'utc') },
           { title: 'Nộp lúc', dataIndex: 'finishedAtUtc', width: 160, render: (value) => (value ? formatScheduleTime(asUtc(value), 'utc') : '—') },
           { title: 'Thời gian làm bài', dataIndex: 'durationSeconds', width: 130, render: (value) => formatDuration(value) },

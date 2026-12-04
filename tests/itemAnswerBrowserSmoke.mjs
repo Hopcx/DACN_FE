@@ -202,6 +202,10 @@ try {
   await page.click('Kiểm tra câu này')
   await page.waitText('Bạn chọn:', 'per-item result', '.attempt-question')
   if (title.includes(statementsQ)) await page.waitText('Đáp án: Đúng', 'correct value shown for wrong statement', '.attempt-question')
+  // T21: luyện tập chấm từng phần — mệnh đề Đ/S/Đ chọn S/S/S = 1/3 ý đúng → "Đúng một phần"; ghép đủ cặp → "Đúng"
+  const expectedLabel = title.includes(statementsQ) ? 'Đúng một phần' : 'Đúng'
+  await eventually(() => page.eval(`document.querySelector('[data-testid="review-score-label"]')?.innerText.trim() === ${JSON.stringify(expectedLabel)}`),
+    `partial label ${expectedLabel}`)
   await page.noErrorAlert('student practice check')
   await page.shot('t17-practice-check')
   pass('luyện tập: kiểm tra câu ghép cặp / nhiều mệnh đề hiện câu trả lời và đáp án từng mục')
