@@ -135,6 +135,10 @@ try {
   if (!c1 || !/ 6 5 83,3% Khá/.test(c1)) throw new Error(`Dòng C1 lệch: ${c1}`)
   if (!c2 || !/\(đã ẩn\).* 2 0 0% Chưa đủ dữ liệu/.test(c2) || c2.includes('Luyện tập chương này')) throw new Error(`Dòng C2 lệch: ${c2}`)
   if (!rows.some((r) => r.includes(`T11 FE tag ${tag}`) && /Yếu/.test(r))) throw new Error(`Thiếu tag Yếu: ${rows.join(' || ')}`)
+  // T22 (Q22-5): cột thành thạo ước tính có khoảng tin cậy trên mỗi dòng
+  const bars = await page.eval(`document.querySelectorAll('.student-analysis [data-testid="mastery-bar"]').length`)
+  if (bars < rows.length || !c1.includes('(khoảng')) throw new Error(`T22: thiếu thanh thành thạo (${bars}/${rows.length}): ${c1}`)
+  await page.waitText('Thành thạo ước tính', 'cột thành thạo T22')
   await page.waitText('Tổng: 5/8', 'tổng')
   await page.noErrorAlert('analysis')
   await page.shot('t11-student-analysis')
