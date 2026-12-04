@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { Alert, Button, Checkbox, Col, Form, Input, InputNumber, Modal, Row, Select, Space, Table, Typography } from 'antd'
+import { Alert, Button, Checkbox, Col, Form, Input, InputNumber, Modal, Row, Select, Space, Table, Tag, Typography } from 'antd'
 import { CloseOutlined, DeleteOutlined, EditOutlined, FileTextOutlined, PlusOutlined, ReloadOutlined, SettingOutlined } from '@ant-design/icons'
 import PageHeader from '../../components/ui/PageHeader'
 import PageCard from '../../components/ui/PageCard'
@@ -13,6 +13,8 @@ import { createExam, createVariant, getExams, getExamSubjects, getQuestionOption
 import { withWholeGroups } from '../../services/questionGroupView'
 
 const stateOptions = [{ value: 2, label: 'Nháp' }, { value: 1, label: 'Công khai' }]
+// T21: Exams.ScoringPolicy (0 = chấm cả câu, 1 = chấm từng phần)
+const SCORING_POLICY_OPTIONS = [{ value: 0, label: 'Chấm cả câu (đúng hết mới có điểm)' }, { value: 1, label: 'Chấm từng phần (theo kỳ thi THPT 2025)' }]
 // Smoke P1 tìm dòng bài mới theo chữ "Nháp": giữ nguyên nhãn
 const stateTag = (status) => Number(status) === 1
   ? <StatusTag tone="success">Công khai</StatusTag> : <StatusTag tone="warning">Nháp</StatusTag>
@@ -76,7 +78,7 @@ export default function ExamManagementPage() {
   function openExam(item) {
     setEditingExam(item || null); setExamError('')
     examForm.resetFields()
-    examForm.setFieldsValue(item || { status: 2, numberOfRepeat: 1, allowViewResult: true, scoreMethodId: null })
+    examForm.setFieldsValue(item || { status: 2, numberOfRepeat: 1, allowViewResult: true, scoreMethodId: null, scoringPolicy: 0 })
     setExamOpen(true)
   }
 
@@ -149,7 +151,8 @@ export default function ExamManagementPage() {
           { title: 'Thời gian (phút)', dataIndex: 'duration', align: 'right', width: 130 },
           { title: 'Số câu', dataIndex: 'numberOfQuestions', align: 'right', width: 90 },
           { title: 'Lượt làm tối đa', dataIndex: 'numberOfRepeat', align: 'right', width: 130 },
-          { title: 'Điểm đạt', key: 'pass', width: 110, render: (_, item) => `${item.passMark} / ${item.maximmumMark}` },
+          { title: 'Điểm đạt', key: 'pass', width: 150, render: (_, item) => <>{`${item.passMark} / ${item.maximmumMark}`}
+            {item.scoringPolicy === 1 && <Tag className="ml-2" color="orange">Chấm từng phần</Tag>}</> },
           { title: 'Trạng thái', dataIndex: 'status', width: 120, render: stateTag },
           { title: 'Thao tác', key: 'actions', width: 210, render: (_, item) => <div className="page-actions">
             <Button size="small" icon={<SettingOutlined />} onClick={() => openExam(item)}>Cấu hình</Button>
@@ -209,6 +212,11 @@ export default function ExamManagementPage() {
             <Form.Item name="passMark" label="Điểm đạt" rules={[{ required: true, message: 'Nhập điểm đạt' }]}><InputNumber min={0.01} className="w-full" /></Form.Item>
           </Col>
         </Row>
+        {/* T21 (QT21-1): cách chấm chụp vào bài làm lúc bắt đầu; đã có lượt làm bài thì server không cho đổi (409) */}
+        <Form.Item name="scoringPolicy" label="Cách chấm điểm" initialValue={0}
+          extra="Chấm từng phần: câu Đúng/Sai nhiều mệnh đề tính theo số ý đúng (4 ý: 0,1 / 0,25 / 0,5 / 1 điểm như kỳ thi THPT 2025), câu ghép cặp theo số cặp đúng. Các loại câu khác vẫn đúng/sai cả câu.">
+          <Select options={SCORING_POLICY_OPTIONS} />
+        </Form.Item>
         <Form.Item name="allowViewResult" valuePropName="checked"><Checkbox>Cho phép xem kết quả</Checkbox></Form.Item>
         <Form.Item name="scoreMethodId" label="Phương pháp tính điểm (ID hiện có)"><InputNumber disabled style={{ width: '100%' }} placeholder="Chưa cấu hình" /></Form.Item>
         <Form.Item name="status" label="Trạng thái" rules={[{ required: true, message: 'Chọn trạng thái' }]}><Select options={stateOptions} disabled={!editingExam} /></Form.Item>

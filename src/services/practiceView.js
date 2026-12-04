@@ -98,8 +98,13 @@ export function paletteState(questionId, choices, checkedMap) {
 }
 
 /** Kết quả "x/y" của một phiên trong lịch sử; chưa nộp → "—". */
+// T21: có câu đúng một phần (điểm khác số câu đúng) → thêm điểm, vd. "3/5 · 3,5 điểm"
 export function resultLabel(item) {
-  return item?.state === 'finished' && item.correctCount != null ? `${item.correctCount}/${item.questionCount}` : '—'
+  if (item?.state !== 'finished' || item.correctCount == null) return '—'
+  const base = `${item.correctCount}/${item.questionCount}`
+  const score = Number(item.score)
+  return item.score != null && Number.isFinite(score) && score !== item.correctCount
+    ? `${base} · ${score.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} điểm` : base
 }
 
 /** Cột *Utc của PracticeSessions là UTC nhưng API trả datetime2 không có hậu tố: thêm 'Z' để định dạng giờ Việt Nam. */

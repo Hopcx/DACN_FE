@@ -13,6 +13,7 @@ import { answerPayload, draftValue, hasAnswer, isShortAnswer } from '../../servi
 import { ShortAnswerInput, ShortAnswerReview } from '../../components/question/ShortAnswer'
 import { ItemAnswerInput, ItemAnswerReview } from '../../components/question/ItemAnswer'
 import GroupPassage from '../../components/question/GroupPassage'
+import ReviewScore from '../../components/question/ReviewScore'
 import { groupOf, groupRange } from '../../services/questionGroupView'
 import { hasItems, isMatching, isStatements } from '../../services/itemAnswerView'
 import { formatDuration, reviewErrorMessage, reviewQuestionState } from '../../services/attemptReview'
@@ -22,6 +23,7 @@ import { getMySchedules } from '../../services/scheduleService'
 import { formatClock, formatVnMoment, formatVnSeconds } from '../../utils/duration'
 import useReviewFlags from '../../hooks/useReviewFlags'
 import { keptAfterToggle, visibleQuestions } from '../../services/reviewFlags'
+import { createTimer, focusQuestion, setVisible, totalsAt, unsentMs, withTimes } from '../../services/questionTimer'
 
 // To-be T16: câu điền ngắn giữ chuỗi bài làm (text); loại khác giữ mảng Id đáp án
 const toDraft = (answers = []) => Object.fromEntries(answers.map((x) => [x.questionId, draftValue(x)]))
@@ -57,6 +59,11 @@ export default function StudentAttemptPage() {
   // T19 (nợ L3): câu vừa bỏ đánh dấu khi đang lọc — vẫn hiện tới khi bật/tắt lại bộ lọc
   const [kept, setKept] = useState(() => new Set())
   const saveRef = useRef(null)
+  // T21 (QT21-5): thời gian từng câu đang hiện trên màn hình; sentTimes = tổng đã gửi ở lần lưu gần nhất
+  const timerRef = useRef(createTimer())
+  // Review T21 N2: câu đang được đếm — để tải lại phiên (load) vẫn đếm tiếp câu đang xem
+  const timedIdRef = useRef(null)
+  const sentTimesRef = useRef({})
 
   const load = useCallback(async () => {
     setError('')
@@ -66,6 +73,8 @@ export default function StudentAttemptPage() {
       if (data.state !== 'inProgress') sessionStorage.removeItem(`attempt-visibility-pending:${id}`)
       setReview(null)
       setChoices(toDraft(data.savedAnswers))
+      timerRef.current = focusQuestion(createTimer(data.savedAnswers), data.state === 'inProgress' ? timedIdRef.current : null, performance.now(), document.visibilityState !== 'hidden')
+      sentTimesRef.current = { ...timerRef.current.totals }
       setDirty(false)
       setServerClock({ now: Date.parse(data.serverNow), at: performance.now() })
       setVisibilityCount((await getVisibilityCount(id)).count)
@@ -127,7 +136,9 @@ export default function StudentAttemptPage() {
     if (!attempt || busy || remaining === 0) return
     setBusy(true); setError('')
     try {
-      const updated = await saveAttempt(id, attempt.revision, payload(attempt.questions, choices))
+      const totals = totalsAt(timerRef.current, performance.now())
+      const updated = await saveAttempt(id, attempt.revision, withTimes(payload(attempt.questions, choices), totals))
+      sentTimesRef.current = totals
       setAttempt(updated); setDirty(false)
       setLastSavedAt(updated.serverNow)
       setServerClock({ now: Date.parse(updated.serverNow), at: performance.now() })
@@ -147,7 +158,10 @@ export default function StudentAttemptPage() {
     setBusy(true); setError(''); setConfirmOpen(false)
     try {
       let latest = attempt
-      if (dirty && remaining > 0) latest = await saveAttempt(id, latest.revision, payload(latest.questions, choices))
+      // T21: lưu lần cuối cả khi chỉ còn thời gian làm câu chưa gửi
+      const totals = totalsAt(timerRef.current, performance.now())
+      if ((dirty || unsentMs(totals, sentTimesRef.current) > 0) && remaining > 0)
+        latest = await saveAttempt(id, latest.revision, withTimes(payload(latest.questions, choices), totals))
       const updated = await submitAttempt(id, latest.revision)
       setAttempt(updated); setDirty(false)
       setReview(null)
@@ -185,6 +199,28 @@ export default function StudentAttemptPage() {
   const reviewItem = reviewQuestions[reviewCurrent]
   const reviewQuestion = reviewItem?.question
   const question = questions[Math.min(current, Math.max(0, questions.length - 1))]
+  // T21: đổi câu đang xem → chốt thời gian câu cũ; rời bài / bài đã chốt → dừng đếm
+  const timedQuestionId = attempt?.state === 'inProgress' ? question?.id : null
+  useEffect(() => {
+    timedIdRef.current = timedQuestionId
+    timerRef.current = focusQuestion(timerRef.current, timedQuestionId, performance.now(), document.visibilityState !== 'hidden')
+    // Còn ≥ 10 giây chưa gửi → đánh dấu cần lưu (tự lưu sau AUTOSAVE_MS) dù đáp án không đổi
+    if (timedQuestionId && unsentMs(totalsAt(timerRef.current, performance.now()), sentTimesRef.current) >= 10000) setDirty(true)
+    return undefined
+  }, [timedQuestionId])
+  // Review T21 N3: ngồi lâu ở một câu (vd. câu cuối) — cứ 15 giây kiểm thời gian chưa gửi, ≥ 10 giây thì đánh dấu cần lưu
+  useEffect(() => {
+    if (!timedQuestionId) return undefined
+    const timer = window.setInterval(() => {
+      if (unsentMs(totalsAt(timerRef.current, performance.now()), sentTimesRef.current) >= 10000) setDirty(true)
+    }, 15000)
+    return () => window.clearInterval(timer)
+  }, [timedQuestionId])
+  useEffect(() => {
+    const onVisibility = () => { timerRef.current = setVisible(timerRef.current, document.visibilityState !== 'hidden', performance.now()) }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => { document.removeEventListener('visibilitychange', onVisibility); timerRef.current = focusQuestion(timerRef.current, null, performance.now()) }
+  }, [])
   const answeredCount = questions.filter((q) => hasAnswer(choices[q.id])).length
   const locked = busy || remaining === 0
   const meta = [
@@ -344,7 +380,9 @@ export default function StudentAttemptPage() {
             {onlyFlagged && reviewQuestions.length === 0 && <Typography.Text type="secondary">Chưa đánh dấu câu nào.</Typography.Text>}
           </aside>
           {reviewQuestion && <Card className="attempt-question review-question"
-            title={<span>Câu <strong className="attempt-question__no">{reviewItem.number}/{reviewAll.length}</strong></span>}
+            title={<span>Câu <strong className="attempt-question__no">{reviewItem.number}/{reviewAll.length}</strong>
+              <ReviewScore isCorrect={reviewQuestion.isCorrect} scoreFraction={reviewQuestion.scoreFraction} earnedPoints={reviewQuestion.earnedPoints}
+                point={reviewQuestion.point} timeMs={reviewQuestion.timeMs} /></span>}
             extra={<Button type="text" icon={flags.has(reviewQuestion.id) ? <FlagFilled className="legend-flag" /> : <FlagOutlined />}
               onClick={() => reviewFlagToggle(reviewQuestion.id)}>{flags.has(reviewQuestion.id) ? 'Bỏ đánh dấu' : 'Đánh dấu'}</Button>}>
             <GroupPassage group={groupOf(review.groups, reviewQuestion)} range={groupRange(reviewAll, reviewQuestion.groupId)} onMediaError={retryReviewMedia} />
