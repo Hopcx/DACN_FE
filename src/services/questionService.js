@@ -40,3 +40,5 @@ export const hideChapter = async (id) => readPayload(await axiosClient.delete(`/
 export const getTags = async ({ textSearch, includeHidden } = {}) =>
   readPayload(await axiosClient.get('/tags', { params: { textSearch, includeHidden } }))
 export const createTag = async (name) => readPayload(await axiosClient.post('/tags', { name }))
+// To-be T22 (Q22-4): thống kê chất lượng của một câu trên mọi lượt thi (không có đáp án đúng)
+export const getQuestionStatistics = async (id) => readPayload(await axiosClient.get(`/questions/${id}/statistics`))

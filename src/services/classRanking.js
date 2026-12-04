@@ -37,6 +37,8 @@ const ERRORS = {
   CLASS_TOO_LARGE: 'Lớp quá lớn để xếp hạng trực tiếp (giới hạn 500 học viên, 200 lịch thi).',
   CLASS_NOT_FOUND: 'Bạn không còn là thành viên đã duyệt của lớp này.',
   EXPORT_TOO_LARGE: 'File báo cáo quá lớn để xuất (giới hạn 10 MB).',
+  // To-be T22 (review): lịch không còn được tính (vừa tắt, hủy công bố…) khi xem chất lượng câu theo lịch
+  SCHEDULE_NOT_COUNTED: 'Lịch thi này không còn được tính trong báo cáo lớp. Đã chuyển về "Mọi lịch được tính".',
 }
 export function rankingErrorMessage(failure, fallback) {
   const code = failure?.response?.data?.message

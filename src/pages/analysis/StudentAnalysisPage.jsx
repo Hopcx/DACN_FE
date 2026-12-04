@@ -8,6 +8,8 @@ import StatusTag from '../../components/ui/StatusTag'
 import { getApiError } from '../../api/response'
 import { getMyAnalysis } from '../../services/analysisService'
 import { dataNotes, formatRate, levelView, practiceLink, thresholdText } from '../../services/analysisView'
+import MasteryBar from '../../components/analysis/MasteryBar'
+import { masteryNote } from '../../services/itemAnalysis'
 
 const DAY_OPTIONS = [30, 90, 180, 365].map((value) => ({ value, label: `${value} ngày gần nhất` }))
 
@@ -51,6 +53,8 @@ export default function StudentAnalysisPage() {
       const view = levelView(row.stats.level)
       return <StatusTag tone={view.tone}>{view.label}</StatusTag>
     } },
+    // To-be T22 (Q22-5): thành thạo ước tính có khoảng tin cậy (giảm trọng số câu làm đã lâu)
+    { title: 'Thành thạo ước tính', key: 'mastery', width: 330, render: (_, row) => <MasteryBar compact mastery={row.stats.mastery} /> },
     { title: '', key: 'practice', width: 170, render: (_, row) => {
       const to = practiceLink(selected, { [key === 'chapter' ? 'chapterId' : 'tagId']: row[`${key}Id`], hidden: row.hidden })
       return to ? <Link to={to}><Button size="small" icon={<ExperimentOutlined />}>Luyện tập {key === 'chapter' ? 'chương' : 'tag'} này</Button></Link> : null
@@ -83,13 +87,14 @@ export default function StudentAnalysisPage() {
             <span className="muted"> · Bài thi {data.bySource.exam} · Luyện tập {data.bySource.practice} · Thi thử {data.bySource.mock} câu</span>
           </Typography.Paragraph>
           <Typography.Paragraph type="secondary">{thresholdText(data.thresholds)}</Typography.Paragraph>
+          <Typography.Paragraph type="secondary">{masteryNote(data.thresholds)}</Typography.Paragraph>
           {dataNotes(data).map((note) => <Alert key={note} type="info" showIcon title={note} className="page-alert" />)}
           <h2 className="page-section-title">Theo chương</h2>
           <Table rowKey="chapterId" size="small" pagination={false} loading={loading} dataSource={data.chapters}
-            columns={columns('chapter')} scroll={{ x: 760 }} locale={{ emptyText: 'Chưa có câu nào được gán chương' }} />
+            columns={columns('chapter')} scroll={{ x: 1090 }} locale={{ emptyText: 'Chưa có câu nào được gán chương' }} />
           <h2 className="page-section-title mt-4">Theo tag</h2>
           <Table rowKey="tagId" size="small" pagination={false} loading={loading} dataSource={data.tags}
-            columns={columns('tag')} scroll={{ x: 760 }} locale={{ emptyText: 'Chưa có câu nào được gắn tag' }} />
+            columns={columns('tag')} scroll={{ x: 1090 }} locale={{ emptyText: 'Chưa có câu nào được gắn tag' }} />
         </div>}
     </PageCard>
   </section>

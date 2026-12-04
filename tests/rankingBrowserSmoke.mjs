@@ -162,6 +162,17 @@ try {
   await page.shot('t12-teacher-report')
   pass('giảng viên: tab Phân tích lớp có tỉ lệ đúng theo chương và giải thích lớp chưa đủ 10 lượt cho câu hay sai')
 
+  // To-be T22: mục "Theo tag" trong Phân tích lớp + tab "Chất lượng câu hỏi" (6 lượt < 30 → "Ít dữ liệu"; mở dòng xem chỉ số)
+  await page.waitText('Theo tag', 'mục thành thạo theo tag', '.class-report')
+  await page.clickTab('Chất lượng câu hỏi')
+  await page.waitText('lượt thi ·', 'tóm tắt chất lượng câu', '.item-quality')
+  await page.waitText('Ít dữ liệu', 'cờ ít dữ liệu', '.item-quality')
+  await eventually(() => page.eval(`(() => { const b = document.querySelector('.item-quality .ant-table-row-expand-icon'); if (!b) return false; b.click(); return true })()`), 'expand item row')
+  await page.waitText('Độ khó p (khoảng 95%)', 'chi tiết câu', '.item-quality')
+  await page.noErrorAlert('item quality')
+  await page.shot('t22-item-quality')
+  pass('giảng viên: tab Chất lượng câu hỏi có tóm tắt, cờ "Ít dữ liệu" và chi tiết chỉ số khi mở dòng')
+
   // To-be T13: "Xuất Excel" tải file .xlsx (tên theo BE, nội dung là zip "PK")
   const downloads = await mkdtemp(path.join(tmpdir(), 'dacn-t13-download-'))
   try {
