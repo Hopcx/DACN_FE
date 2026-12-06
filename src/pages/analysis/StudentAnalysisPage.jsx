@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Empty, Select, Space, Table, Typography } from 'antd'
-import { ExperimentOutlined, ReloadOutlined } from '@ant-design/icons'
+import { BulbOutlined, ExperimentOutlined, ReloadOutlined } from '@ant-design/icons'
 import PageHeader from '../../components/ui/PageHeader'
 import PageCard from '../../components/ui/PageCard'
 import StatusTag from '../../components/ui/StatusTag'
@@ -10,6 +10,8 @@ import { getMyAnalysis } from '../../services/analysisService'
 import { dataNotes, formatRate, levelView, practiceLink, thresholdText } from '../../services/analysisView'
 import MasteryBar from '../../components/analysis/MasteryBar'
 import { masteryNote } from '../../services/itemAnalysis'
+import { createMisconceptionPractice } from '../../services/misconceptionService'
+import { misconceptionErrorMessage } from '../../services/misconceptionView'
 
 const DAY_OPTIONS = [30, 90, 180, 365].map((value) => ({ value, label: `${value} ngày gần nhất` }))
 
@@ -20,7 +22,18 @@ export default function StudentAnalysisPage() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [starting, setStarting] = useState(null)   // T24: id hiểu sai đang tạo phiên luyện
+  const navigate = useNavigate()
   const requestRef = useRef(0)
+
+  // To-be T24 (Q24-7 a): "Luyện các câu này" — phiên luyện tập kiểm từng câu từ các câu gắn hiểu sai
+  async function practiceMisconception(item) {
+    setStarting(item.id); setError('')
+    try {
+      const created = await createMisconceptionPractice(data.subjectId, item.id)
+      navigate(`/student/practice/${created.id}`)
+    } catch (failure) { setError(misconceptionErrorMessage(failure)); setStarting(null) }
+  }
 
   const load = useCallback(async () => {
     const requestId = ++requestRef.current
@@ -95,6 +108,23 @@ export default function StudentAnalysisPage() {
           <h2 className="page-section-title mt-4">Theo tag</h2>
           <Table rowKey="tagId" size="small" pagination={false} loading={loading} dataSource={data.tags}
             columns={columns('tag')} scroll={{ x: 1090 }} locale={{ emptyText: 'Chưa có câu nào được gắn tag' }} />
+          {/* To-be T24 (Q24-7 a): hiểu sai gặp nhiều nhất (tối đa 5) */}
+          <h2 className="page-section-title mt-4"><BulbOutlined /> Hiểu sai của bạn</h2>
+          {(data.misconceptions || []).length === 0
+            ? <Typography.Paragraph type="secondary" data-testid="analysis-misconceptions-empty">
+              Chưa thấy hiểu sai nào trong khoảng thời gian này (chỉ tính phương án sai đã được giảng viên gắn hiểu sai).
+            </Typography.Paragraph>
+            : <div className="analysis-misconceptions" data-testid="analysis-misconceptions">
+              {data.misconceptions.map((item) => <div key={item.id} className="analysis-misconception">
+                <div className="analysis-misconception__body">
+                  <strong>{item.name}</strong>
+                  <span className="muted"> · gặp {item.count} lần · {item.questionCount} câu{item.chapterName ? ` · ${item.chapterName}` : ''}</span>
+                  {item.description && <div className="analysis-misconception__description">{item.description}</div>}
+                </div>
+                <Button size="small" icon={<ExperimentOutlined />} loading={starting === item.id} disabled={starting != null && starting !== item.id}
+                  onClick={() => practiceMisconception(item)}>Luyện các câu này</Button>
+              </div>)}
+            </div>}
         </div>}
     </PageCard>
   </section>

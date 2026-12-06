@@ -5,7 +5,7 @@ import { Avatar, Dropdown } from 'antd'
 import {
   ApartmentOutlined, AppstoreOutlined, BankOutlined, BarChartOutlined, BookOutlined, CalendarOutlined, DashboardOutlined, ExperimentOutlined, FileTextOutlined,
   FileSearchOutlined, HistoryOutlined, PictureOutlined, HomeOutlined, KeyOutlined, LogoutOutlined, MenuOutlined, QuestionCircleOutlined,
-  ReadOutlined, RedoOutlined, SafetyOutlined, ScheduleOutlined, SolutionOutlined, TeamOutlined, UserOutlined,
+  BulbOutlined, ReadOutlined, RedoOutlined, SafetyOutlined, ScheduleOutlined, SolutionOutlined, TeamOutlined, UserOutlined,
 } from '@ant-design/icons'
 import { logout } from '../../services/authService'
 import { getApiError } from '../../api/response'
@@ -53,7 +53,8 @@ export default function DashboardLayout() {
         ...(can(1) ? [{ to: ROUTES.exams, label: 'Quản lý bài thi', icon: <FileTextOutlined /> }] : []),
         ...(can(3) ? [{ to: ROUTES.subjects, label: 'Quản lý môn học', icon: <BookOutlined /> }] : []),
         ...(can(2) ? [{ to: ROUTES.questions, label: 'Quản lý câu hỏi', icon: <QuestionCircleOutlined /> },
-          { to: ROUTES.questionGroups, label: 'Đoạn dùng chung', icon: <ReadOutlined /> }] : []),
+          { to: ROUTES.questionGroups, label: 'Đoạn dùng chung', icon: <ReadOutlined /> },
+          { to: ROUTES.misconceptions, label: 'Danh mục hiểu sai', icon: <BulbOutlined /> }] : []),
         ...(can(4) ? [{ to: ROUTES.rooms, label: 'Phòng thi', icon: <BankOutlined /> }] : []),
       ] },
       ...(isAdmin ? [

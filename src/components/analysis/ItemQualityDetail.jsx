@@ -32,7 +32,9 @@ export default function ItemQualityDetail({ item, thresholds }) {
     {item.distractors?.length > 0 && <Table className="item-quality__distractors" rowKey="answerId" size="small" pagination={false}
       dataSource={item.distractors} columns={[
         { title: 'Phương án sai', dataIndex: 'content', render: (value, row) => <span>{value}
-          {row.ineffective && <> <StatusTag tone="info">Không hiệu quả</StatusTag></>}</span> },
+          {row.ineffective && <> <StatusTag tone="info">Không hiệu quả</StatusTag></>}
+          {/* To-be T24: hiểu sai gắn với phương án (liên kết hiện tại) */}
+          {row.misconceptionName && <div className="item-quality__misconception" data-testid="distractor-misconception">Hiểu sai: {row.misconceptionName}</div>}</span> },
         { title: 'Số lần chọn', dataIndex: 'count', width: 110, align: 'right' },
         { title: 'Chung', dataIndex: 'rate', width: 90, align: 'right', render: formatPct },
         { title: 'Nhóm trên', dataIndex: 'upperRate', width: 100, align: 'right', render: formatPct },
