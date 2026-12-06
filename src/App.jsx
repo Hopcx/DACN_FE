@@ -33,6 +33,8 @@ const StudentAttemptHistoryPage = lazy(() => import('./pages/attempts/StudentAtt
 const PracticePage = lazy(() => import('./pages/practice/PracticePage'))
 const StudentAnalysisPage = lazy(() => import('./pages/analysis/StudentAnalysisPage'))
 const PracticeSessionPage = lazy(() => import('./pages/practice/PracticeSessionPage'))
+const ReviewTodayPage = lazy(() => import('./pages/review/ReviewTodayPage'))   // To-be T23
+const NotebookPage = lazy(() => import('./pages/review/NotebookPage'))         // To-be T23
 
 export default function App() {
   return (
@@ -76,6 +78,8 @@ export default function App() {
           <Route path="practice" element={<PracticePage />} />
           <Route path="analysis" element={<StudentAnalysisPage />} />
           <Route path="practice/:id" element={<PracticeSessionPage />} />
+          <Route path="review" element={<ReviewTodayPage />} />
+          <Route path="notebook" element={<NotebookPage />} />
         </Route>
         <Route path="teacher" element={<RequireLevel levels={[3]} />}>
           <Route path="profile" element={<ProfilePage />} />

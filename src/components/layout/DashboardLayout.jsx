@@ -5,7 +5,7 @@ import { Avatar, Dropdown } from 'antd'
 import {
   ApartmentOutlined, AppstoreOutlined, BankOutlined, BarChartOutlined, BookOutlined, CalendarOutlined, DashboardOutlined, ExperimentOutlined, FileTextOutlined,
   FileSearchOutlined, HistoryOutlined, PictureOutlined, HomeOutlined, KeyOutlined, LogoutOutlined, MenuOutlined, QuestionCircleOutlined,
-  ReadOutlined, SafetyOutlined, ScheduleOutlined, SolutionOutlined, TeamOutlined, UserOutlined,
+  ReadOutlined, RedoOutlined, SafetyOutlined, ScheduleOutlined, SolutionOutlined, TeamOutlined, UserOutlined,
 } from '@ant-design/icons'
 import { logout } from '../../services/authService'
 import { getApiError } from '../../api/response'
@@ -20,6 +20,8 @@ const STUDENT_NAV = [
   { to: ROUTES.myClasses, label: 'Lớp', icon: <ReadOutlined /> },
   { to: ROUTES.mySchedules, label: 'Lịch thi', icon: <ScheduleOutlined /> },
   { to: ROUTES.myPractice, label: 'Luyện tập', icon: <ExperimentOutlined /> },
+  { to: ROUTES.myReview, label: 'Ôn tập', icon: <RedoOutlined /> },          // To-be T23
+  { to: ROUTES.myNotebook, label: 'Sổ lỗi sai', icon: <BookOutlined /> },     // To-be T23
   { to: ROUTES.myAnalysis, label: 'Phân tích', icon: <BarChartOutlined /> },
   { to: '/student/attempts', label: 'Bài đã làm', icon: <HistoryOutlined /> },
 ]

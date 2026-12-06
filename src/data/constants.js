@@ -29,4 +29,6 @@ export const ROUTES = {
   mySchedules: '/student/schedules',
   myPractice: '/student/practice',
   myAnalysis: '/student/analysis',
+  myReview: '/student/review',       // To-be T23
+  myNotebook: '/student/notebook',   // To-be T23
 }
