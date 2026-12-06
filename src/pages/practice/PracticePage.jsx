@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Alert, Button, Col, Empty, Form, InputNumber, Popconfirm, Radio, Row, Select, Space, Table, Typography } from 'antd'
+import { Alert, Button, Col, Empty, Form, InputNumber, Popconfirm, Radio, Row, Select, Space, Switch, Table, Typography } from 'antd'
 import { DeleteOutlined, EyeOutlined, PlayCircleOutlined, RedoOutlined, ReloadOutlined, RocketOutlined } from '@ant-design/icons'
 import PageHeader from '../../components/ui/PageHeader'
 import PageCard from '../../components/ui/PageCard'
@@ -11,6 +11,7 @@ import { asUtc, buildCreateBody, DEFAULT_COUNT, KIND_LABELS, MAX_DURATION, maxSe
   practiceErrorMessage, prefillFromQuery, resultLabel, STATE_LABELS, suggestedMinutes } from '../../services/practiceView'
 import { formatScheduleTime } from '../../services/scheduleTime'
 import { formatDuration } from '../../services/attemptReview'
+import { cbmLabel } from '../../services/reviewView'
 import { practiceOverflowNote } from '../../services/questionGroupView'
 
 const withCount = (items) => (items || []).map((x) => ({ value: x.id, label: `${x.name} (${x.questionCount} câu)` }))
@@ -161,6 +162,11 @@ export default function PracticePage() {
                     { value: 'perQuestion', label: 'Từng câu (bấm “Kiểm tra câu này”)' },
                   ]} />
                 </Form.Item>
+                {/* To-be T23 (Q23-8): chấm theo độ chắc chắn (LAPT) — hiện riêng, không thay điểm */}
+                <Form.Item name="cbm" valuePropName="checked" label="Chấm theo độ chắc chắn (CBM)"
+                  extra="Mỗi câu chọn Không chắc / Khá chắc / Rất chắc. Đúng được +1/+2/+3, sai bị 0/−2/−6. Điểm CBM hiện riêng, không thay điểm thường.">
+                  <Switch aria-label="Chấm theo độ chắc chắn" />
+                </Form.Item>
               </Col>}
           </Row>
           <Button type="primary" htmlType="submit" icon={<RocketOutlined />} loading={busy} disabled={!subject || limit === 0}>
@@ -186,7 +192,7 @@ export default function PracticePage() {
           { title: 'Chế độ', dataIndex: 'revealMode', width: 120, render: (value) => MODE_LABELS[value] || value },
           { title: 'Trạng thái', dataIndex: 'state', width: 120,
             render: (value) => <StatusTag tone={value === 'finished' ? 'success' : value === 'expired' ? 'warning' : 'info'}>{STATE_LABELS[value] || value}</StatusTag> },
-          { title: 'Kết quả', key: 'result', width: 150, align: 'center', render: (_, row) => resultLabel(row) },
+          { title: 'Kết quả', key: 'result', width: 150, align: 'center', render: (_, row) => <>{resultLabel(row)}{row.cbmScore != null && <div className="muted">CBM {cbmLabel(row.cbmScore)}</div>}</> },
           { title: 'Tạo lúc', dataIndex: 'createdAtUtc', width: 160, render: (value) => formatScheduleTime(asUtc(value), 'utc') },
           { title: 'Nộp lúc', dataIndex: 'finishedAtUtc', width: 160, render: (value) => (value ? formatScheduleTime(asUtc(value), 'utc') : '—') },
           { title: 'Thời gian làm bài', dataIndex: 'durationSeconds', width: 130, render: (value) => formatDuration(value) },

@@ -5,7 +5,7 @@ import { answerPayload, draftValue, hasAnswer } from './shortAnswerView.js'
 export const MODE_LABELS = { end: 'Cuối phiên', perQuestion: 'Từng câu' }
 export const STATE_LABELS = { inProgress: 'Đang làm', finished: 'Đã nộp', expired: 'Hết giờ' }
 // To-be T9: loại phiên và thời lượng Thi thử (khớp BE PracticeSnapshotFactory/PracticeTiming)
-export const KIND_LABELS = { practice: 'Luyện tập', mock: 'Thi thử' }
+export const KIND_LABELS = { practice: 'Luyện tập', mock: 'Thi thử', review: 'Ôn tập' }   // T23: review
 export const MIN_DURATION = 5
 export const MAX_DURATION = 180
 export const DEFAULT_COUNT = 10
@@ -26,6 +26,7 @@ const MESSAGES = {
   INVALID_SELECTION: 'Lựa chọn không hợp lệ cho câu hỏi.',
   MOCK_ALREADY_OPEN: 'Bạn đang có một bài thi thử chưa nộp. Hãy làm tiếp hoặc bỏ bài đó trong lịch sử.',
   PRACTICE_EXPIRED: 'Đã hết giờ làm bài. Bài được chấm theo đáp án đã lưu.',
+  CBM_CONFIDENCE_REQUIRED: 'Hãy chọn độ chắc chắn trước khi kiểm tra câu này.',   // To-be T23
 }
 
 /** Thông báo tiếng Việt theo mã lỗi của API Luyện tập; mã khác → getApiError. */
@@ -55,6 +56,8 @@ export function buildCreateBody(values) {
     revealMode: values.kind !== 'mock' && values.revealMode === 'perQuestion' ? 'perQuestion' : 'end',
     kind: values.kind === 'mock' ? 'mock' : 'practice',
     ...(values.kind === 'mock' ? { durationMinutes: Number(values.durationMinutes) } : {}),
+    // To-be T23 (Q23-8): chấm theo độ chắc chắn — chỉ luyện tập
+    ...(values.kind !== 'mock' && values.cbm ? { cbm: true } : {}),
   }
 }
 
