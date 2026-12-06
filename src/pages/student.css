@@ -162,3 +162,17 @@
 .notebook-row__content { margin-bottom: 2px !important; white-space: pre-wrap; }
 .notebook-detail { display: grid; gap: 8px; }
 .notebook-detail__form { margin-top: 4px; }
+
+/* To-be T24: gợi ý hiểu sai dưới phương án sai đã chọn */
+.misconception-hint { margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: #fff7e6; color: #7c4a03; border-left: 3px solid #d46b08; font-size: 13px; }
+.misconception-hint strong { color: #613400; }
+.notebook-row__misconception { display: block; font-size: 12px; }
+.analysis-misconceptions { display: flex; flex-direction: column; gap: 8px; }
+.analysis-misconception { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid #ffd591; border-radius: 8px; background: #fffbf2; }
+.analysis-misconception__description { margin-top: 2px; color: #595959; font-size: 13px; }
+.item-quality__misconception { font-size: 12px; color: #ad4e00; }
+.answer-misconceptions { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.answer-misconceptions__row { display: flex; align-items: center; gap: 12px; }
+.answer-misconceptions__option { flex: 1; min-width: 0; }
+.answer-misconceptions__select { width: 300px; flex: none; }
+.answer-misconceptions__quick { width: 100%; }

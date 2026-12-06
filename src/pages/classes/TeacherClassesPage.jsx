@@ -8,6 +8,7 @@ import StatusTag from '../../components/ui/StatusTag'
 import ClassRankingTab from './ClassRankingTab'
 import ClassReportTab from './ClassReportTab'
 import ItemQualityTab from './ItemQualityTab'
+import MisconceptionTab from './MisconceptionTab'   // To-be T24
 import { LoadError, TableEmpty } from '../../components/ui/PageState'
 import { formatScheduleTime } from '../../services/scheduleTime'
 import { getApiError, toLoadError } from '../../api/response'
@@ -204,6 +205,7 @@ export default function TeacherClassesPage() {
         { key: 'ranking', label: 'Xếp hạng', children: <ClassRankingTab key={selected.id} classId={selected.id} /> },
         { key: 'report', label: 'Phân tích lớp', children: <ClassReportTab key={selected.id} classId={selected.id} /> },
         { key: 'quality', label: 'Chất lượng câu hỏi', children: <ItemQualityTab key={selected.id} classId={selected.id} /> },
+        { key: 'misconceptions', label: 'Hiểu sai thường gặp', children: <MisconceptionTab key={selected.id} classId={selected.id} /> },
       ]} />
     </PageCard>}
   </section>

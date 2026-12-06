@@ -72,6 +72,11 @@ function NotebookDetail({ questionId, onChanged, onRemoved }) {
       <Typography.Text strong>Lời giải</Typography.Text>
       <Typography.Paragraph className="review-explanation__text">{q.explanation}</Typography.Paragraph>
     </div>}
+    {/* To-be T24 (Q24-6 a): hiểu sai của phương án đã chọn ở lần sai gần nhất */}
+    {detail.card.lastMisconception && <div className="misconception-hint" role="note" data-testid="notebook-misconception">
+      Lần sai gần nhất bạn chọn phương án ứng với hiểu sai: <strong>{detail.card.lastMisconception.name}</strong>
+      {detail.card.lastMisconception.description ? <span> — {detail.card.lastMisconception.description}</span> : null}
+    </div>}
     <Typography.Text type="secondary" className="notebook-detail__meta">
       {ORIGIN_LABELS[detail.card.origin] || detail.card.origin} · sai {detail.card.wrongCount} lần
       {detail.card.lastWrongAtUtc && ` · lần sai gần nhất ${formatDay(detail.card.lastWrongAtUtc)} (${SOURCE_LABELS[detail.card.lastWrongSourceKind] || '—'})`}
@@ -94,6 +99,10 @@ function NotebookDetail({ questionId, onChanged, onRemoved }) {
         <Button danger icon={<DeleteOutlined />} disabled={busy}>Bỏ khỏi sổ</Button>
       </Popconfirm>
       {saved && <Typography.Text type="success">Đã lưu.</Typography.Text>}
+      {!reason && detail.card.suggestedReasonCode && <Button size="small" type="dashed" data-testid="use-suggested-reason"
+        onClick={() => { setReason(detail.card.suggestedReasonCode); setSaved(false) }}>
+        Gợi ý lý do: {REASON_LABELS[detail.card.suggestedReasonCode] || detail.card.suggestedReasonCode}
+      </Button>}
     </Space>
   </div>
 }
@@ -135,7 +144,8 @@ export default function NotebookPage() {
     setSearchParams(next, { replace: true })
   }
   const changed = (questionId, result) => setData((old) => old && ({ ...old,
-    items: old.items.map((x) => (x.questionId === questionId ? { ...x, reasonCode: result.reasonCode, note: result.note } : x)) }))
+    items: old.items.map((x) => (x.questionId === questionId ? { ...x, reasonCode: result.reasonCode, note: result.note,
+      suggestedReasonCode: result.reasonCode ? null : x.suggestedReasonCode } : x)) }))
   const removed = (questionId) => {
     setExpanded((old) => old.filter((x) => x !== questionId))
     if ((data?.items || []).length === 1 && filters.page > 1) setFilter('page', filters.page - 1)
@@ -150,7 +160,10 @@ export default function NotebookPage() {
     </div> },
     { title: 'Lý do', dataIndex: 'reasonCode', width: 170, render: (code, row) => <Space orientation="vertical" size={2}>
       {code ? <Tag color={code === 'misconception' ? 'volcano' : 'blue'}>{REASON_LABELS[code] || code}</Tag>
-        : <Typography.Text type="secondary">Chưa ghi</Typography.Text>}
+        : row.suggestedReasonCode
+          ? <Tag color="orange" title="Gợi ý từ phương án bạn đã chọn">Gợi ý: {REASON_LABELS[row.suggestedReasonCode] || row.suggestedReasonCode}</Tag>
+          : <Typography.Text type="secondary">Chưa ghi</Typography.Text>}
+      {row.misconceptionName && <Typography.Text type="secondary" className="notebook-row__misconception">Hiểu sai: {row.misconceptionName}</Typography.Text>}
       {row.origin === 'manual' && <Tag>Tự thêm</Tag>}
     </Space> },
     { title: 'Sai', dataIndex: 'wrongCount', width: 150, render: (count, row) => <div>

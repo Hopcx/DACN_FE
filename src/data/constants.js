@@ -19,6 +19,7 @@ export const ROUTES = {
   classes: '/admin/classes',
   questions: '/admin/questions',
   questionGroups: '/admin/question-groups',   // To-be T18
+  misconceptions: '/admin/misconceptions',   // To-be T24
   exams: '/admin/exams',
   schedules: '/admin/schedules',
   myClasses: '/student/classes',
