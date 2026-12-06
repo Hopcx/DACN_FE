@@ -22,12 +22,15 @@ import ReviewScore from '../../components/question/ReviewScore'
 import { createTimer, focusQuestion, formatPoints, setVisible, totalsAt, unsentMs, withTimes } from '../../services/questionTimer'
 import { cbmLabel, CONFIDENCE_OPTIONS, confidenceLabel, reviewErrorMessage, toConfidences, withConfidence } from '../../services/reviewView'
 import { addToNotebook } from '../../services/reviewService'
+import MisconceptionHint from '../../components/question/MisconceptionHint'
+import { hintsFromCheck, hintsFromOptions } from '../../services/misconceptionView'
 
 const LETTERS = 'ABCDEFGHIJ'
 const AUTOSAVE_MS = 15000
 
 /** Đáp án của một câu sau khi biết kết quả (đã kiểm tra hoặc xem lại). */
-function RevealedOptions({ options, selected, correctIds }) {
+// T24: hints = { [optionId]: { name, description } } — hiểu sai của phương án sai đã chọn (BE chỉ gửi khi đã được xem đáp án)
+function RevealedOptions({ options, selected, correctIds, hints }) {
   return options.map((option, i) => {
     const picked = selected.includes(option.id)
     const correct = correctIds.includes(option.id)
@@ -35,6 +38,7 @@ function RevealedOptions({ options, selected, correctIds }) {
       {LETTERS[i] || i + 1}. {option.content}
       {picked && <Tag color={correct ? 'green' : 'red'} className="ml-2">Câu trả lời của bạn</Tag>}
       {correct && <Tag color="green" className="ml-2">Đáp án đúng</Tag>}
+      {picked && !correct && <MisconceptionHint hint={hints?.[option.id]} />}
     </div>
   })
 }
@@ -381,7 +385,7 @@ export default function PracticeSessionPage() {
             : finished
             ? <>
               <RevealedOptions options={question.options} selected={question.selectedAnswerIds}
-                correctIds={question.options.filter((x) => x.isCorrect).map((x) => x.id)} />
+                correctIds={question.options.filter((x) => x.isCorrect).map((x) => x.id)} hints={hintsFromOptions(question.options)} />
               {!question.selectedAnswerIds.length && <Typography.Text type="secondary">Bạn chưa trả lời câu này.</Typography.Text>}
               <Explanation text={question.explanation} />
             </>
@@ -397,7 +401,8 @@ export default function PracticeSessionPage() {
               </>
             : result
               ? <>
-                <RevealedOptions options={question.options} selected={result.selectedAnswerIds} correctIds={result.correctAnswerIds} />
+                <RevealedOptions options={question.options} selected={result.selectedAnswerIds} correctIds={result.correctAnswerIds}
+                  hints={hintsFromCheck(result)} />
                 <Explanation text={result.explanation} />
               </>
               : hasItems(question)
