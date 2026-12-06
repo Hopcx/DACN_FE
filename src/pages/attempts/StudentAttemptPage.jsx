@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Card, Checkbox, Modal, Radio, Space, Switch, Tag, Typography } from 'antd'
 import {
-  ArrowLeftOutlined, CheckCircleFilled, ClockCircleOutlined, EyeOutlined, FlagFilled, FlagOutlined, InfoCircleOutlined,
+  ArrowLeftOutlined, BookOutlined, CheckCircleFilled, ClockCircleOutlined, EyeOutlined, FlagFilled, FlagOutlined, InfoCircleOutlined,
   LeftOutlined, LockOutlined, ReloadOutlined, RightOutlined, SaveOutlined, SendOutlined,
 } from '@ant-design/icons'
 import { getApiError } from '../../api/response'
@@ -24,6 +24,8 @@ import { formatClock, formatVnMoment, formatVnSeconds } from '../../utils/durati
 import useReviewFlags from '../../hooks/useReviewFlags'
 import { keptAfterToggle, visibleQuestions } from '../../services/reviewFlags'
 import { createTimer, focusQuestion, setVisible, totalsAt, unsentMs, withTimes } from '../../services/questionTimer'
+import { addToNotebook } from '../../services/reviewService'
+import { reviewErrorMessage as notebookErrorMessage } from '../../services/reviewView'
 
 // To-be T16: câu điền ngắn giữ chuỗi bài làm (text); loại khác giữ mảng Id đáp án
 const toDraft = (answers = []) => Object.fromEntries(answers.map((x) => [x.questionId, draftValue(x)]))
@@ -46,6 +48,14 @@ export default function StudentAttemptPage() {
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // To-be T23 (Q23-7): câu đã thêm vào sổ lỗi sai khi xem lại
+  const [noted, setNoted] = useState(() => new Set())
+  const note = async (questionId) => {
+    setBusy(true); setError('')
+    try { await addToNotebook('exam', id, questionId); setNoted((old) => new Set(old).add(questionId)) }
+    catch (failure) { setError(notebookErrorMessage(failure)) }
+    finally { setBusy(false) }
+  }
   const [, setTick] = useState(0)
   const [serverClock, setServerClock] = useState(null)
   const [visibilityCount, setVisibilityCount] = useState(null)
@@ -383,8 +393,11 @@ export default function StudentAttemptPage() {
             title={<span>Câu <strong className="attempt-question__no">{reviewItem.number}/{reviewAll.length}</strong>
               <ReviewScore isCorrect={reviewQuestion.isCorrect} scoreFraction={reviewQuestion.scoreFraction} earnedPoints={reviewQuestion.earnedPoints}
                 point={reviewQuestion.point} timeMs={reviewQuestion.timeMs} /></span>}
-            extra={<Button type="text" icon={flags.has(reviewQuestion.id) ? <FlagFilled className="legend-flag" /> : <FlagOutlined />}
-              onClick={() => reviewFlagToggle(reviewQuestion.id)}>{flags.has(reviewQuestion.id) ? 'Bỏ đánh dấu' : 'Đánh dấu'}</Button>}>
+            extra={<Space size={0} wrap>
+              <Button type="text" icon={<BookOutlined />} disabled={busy || noted.has(reviewQuestion.id)}
+                onClick={() => note(reviewQuestion.id)}>{noted.has(reviewQuestion.id) ? 'Đã thêm vào sổ' : 'Thêm vào sổ'}</Button>
+              <Button type="text" icon={flags.has(reviewQuestion.id) ? <FlagFilled className="legend-flag" /> : <FlagOutlined />}
+                onClick={() => reviewFlagToggle(reviewQuestion.id)}>{flags.has(reviewQuestion.id) ? 'Bỏ đánh dấu' : 'Đánh dấu'}</Button></Space>}>
             <GroupPassage group={groupOf(review.groups, reviewQuestion)} range={groupRange(reviewAll, reviewQuestion.groupId)} onMediaError={retryReviewMedia} />
             <Typography.Paragraph className="attempt-question__content">{reviewQuestion.content}</Typography.Paragraph>
             <QuestionMediaView media={reviewQuestion.media} onMediaError={retryReviewMedia} />

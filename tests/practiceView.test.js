@@ -17,6 +17,10 @@ test('buildCreateBody normalizes ids, count and mode', () => {
   assert.deepEqual(buildCreateBody({ subjectId: '3', chapterIds: [2, '2', 0, 5], tagIds: undefined, questionCount: '7', revealMode: 'x' }),
     { subjectId: 3, chapterIds: [2, 5], questionLevelIds: [], tagIds: [], questionCount: 7, revealMode: 'end', kind: 'practice' })
   assert.equal(buildCreateBody({ subjectId: 1, questionCount: 1, revealMode: 'perQuestion' }).revealMode, 'perQuestion')
+  // To-be T23: CBM chỉ gửi khi luyện tập và bật
+  assert.equal(buildCreateBody({ subjectId: 1, questionCount: 1, cbm: true }).cbm, true)
+  assert.equal('cbm' in buildCreateBody({ subjectId: 1, questionCount: 1 }), false)
+  assert.equal('cbm' in buildCreateBody({ subjectId: 1, questionCount: 1, kind: 'mock', durationMinutes: 5, cbm: true }), false)
 })
 
 test('maxSelectable is the smallest group sum, capped by subject and 50', () => {

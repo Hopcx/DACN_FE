@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Alert, Button, Card, Checkbox, Modal, Radio, Space, Switch, Tag, Typography } from 'antd'
-import { ArrowLeftOutlined, CheckCircleFilled, CheckOutlined, ClockCircleOutlined, FlagFilled, FlagOutlined, LeftOutlined, RedoOutlined,
+import { ArrowLeftOutlined, BookOutlined, CheckCircleFilled, CheckOutlined, ClockCircleOutlined, FlagFilled, FlagOutlined, LeftOutlined, RedoOutlined,
   ReloadOutlined, RightOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons'
 import StatusTag from '../../components/ui/StatusTag'
 import { checkPracticeQuestion, finishPractice, getPractice, getPracticeReview, retryPractice, savePractice } from '../../services/practiceService'
@@ -20,6 +20,8 @@ import { groupOf, groupRange } from '../../services/questionGroupView'
 import { ShortAnswerInput, ShortAnswerReview } from '../../components/question/ShortAnswer'
 import ReviewScore from '../../components/question/ReviewScore'
 import { createTimer, focusQuestion, formatPoints, setVisible, totalsAt, unsentMs, withTimes } from '../../services/questionTimer'
+import { cbmLabel, CONFIDENCE_OPTIONS, confidenceLabel, reviewErrorMessage, toConfidences, withConfidence } from '../../services/reviewView'
+import { addToNotebook } from '../../services/reviewService'
 
 const LETTERS = 'ABCDEFGHIJ'
 const AUTOSAVE_MS = 15000
@@ -56,6 +58,11 @@ export default function PracticeSessionPage() {
   const [error, setError] = useState('')
   const [current, setCurrent] = useState(0)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  // To-be T23 (Q23-8): độ chắc chắn từng câu khi phiên bật CBM; câu đã thêm vào sổ lỗi sai (khi xem lại)
+  const [confidences, setConfidences] = useState({})
+  const [noted, setNoted] = useState(() => new Set())
+  const cbm = !!session?.criteria?.cbm
+  const isReview = session?.kind === 'review'
   // To-be T8: đánh dấu câu lưu ở server (khi làm bài và khi xem lại); xem lại có thể chỉ hiện câu đã đánh dấu
   const [flags, toggleFlag] = useReviewFlags('practice', id, { onError: setError })
   const [onlyFlagged, setOnlyFlagged] = useState(false)
@@ -73,7 +80,7 @@ export default function PracticeSessionPage() {
   const sentTimesRef = useRef({})
   const timedPayload = (questions) => {
     const totals = totalsAt(timerRef.current, performance.now())
-    return { body: withTimes(toPayload(questions, choices), totals), totals }
+    return { body: withTimes(withConfidence(toPayload(questions, choices), confidences, !!session?.criteria?.cbm), totals), totals }
   }
   const autoFinishRef = useRef(false)
 
@@ -81,7 +88,7 @@ export default function PracticeSessionPage() {
     setError('')
     try {
       const data = await getPractice(id)
-      setSession(data); setChoices(toDraft(data.answers)); setDirty(false)
+      setSession(data); setChoices(toDraft(data.answers)); setConfidences(toConfidences(data.answers)); setDirty(false)
       timerRef.current = focusQuestion(createTimer(data.answers), data.state === 'inProgress' ? timedIdRef.current : null, performance.now(), document.visibilityState !== 'hidden'); sentTimesRef.current = { ...timerRef.current.totals }
       setClock({ serverNow: data.serverNow, at: performance.now() }); setTick(performance.now())
       setReview(data.state === 'finished' ? await getPracticeReview(id) : null)
@@ -97,7 +104,7 @@ export default function PracticeSessionPage() {
   }, [id])
   const retryMedia = useMemo(() => createMediaRetry(refreshMedia), [refreshMedia])
   // Đổi phiên (vd. sau "Làm lại bộ này"): xóa trạng thái phiên cũ trước khi tải
-  useEffect(() => { setCurrent(0); setSession(null); setReview(null); setChoices({}); setDirty(false); setOnlyFlagged(false); setKept(new Set()); load() }, [load])
+  useEffect(() => { setCurrent(0); setSession(null); setReview(null); setChoices({}); setConfidences({}); setNoted(new Set()); setDirty(false); setOnlyFlagged(false); setKept(new Set()); load() }, [load])
   // Rời trang/tải lại khi còn thay đổi chưa lưu: trình duyệt hỏi xác nhận
   useEffect(() => {
     if (!dirty) return undefined
@@ -144,6 +151,9 @@ export default function PracticeSessionPage() {
     const itemized = hasItems(question)   // To-be T17: ghép cặp / nhiều mệnh đề gửi items
     const selected = choices[question.id] || (shortAnswer ? '' : itemized ? {} : [])
     if (!hasAnswer(selected)) { setError(shortAnswer ? 'Hãy nhập câu trả lời trước khi kiểm tra.' : 'Hãy chọn đáp án trước khi kiểm tra.'); return }
+    // To-be T23: phiên CBM phải chọn độ chắc chắn trước
+    const confidence = cbm ? confidences[question.id] : undefined
+    if (cbm && !confidence) { setError('Hãy chọn độ chắc chắn trước khi kiểm tra câu này.'); return }
     // Review T17: kiểm tra khi còn mục trống sẽ hiện đáp án và khóa câu — hỏi lại trước
     const total = question.options?.length || 0
     if (itemized && answeredItems(selected) < total) {
@@ -167,13 +177,13 @@ export default function PracticeSessionPage() {
         setSession(base); setDirty(false)
       }
       const outcome = shortAnswer
-        ? await checkPracticeQuestion(id, question.id, base.revision, [], selected.trim())
-        : itemized ? await checkPracticeQuestion(id, question.id, base.revision, [], undefined, mapToItems(question, selected))
-        : await checkPracticeQuestion(id, question.id, base.revision, selected)
+        ? await checkPracticeQuestion(id, question.id, base.revision, [], selected.trim(), undefined, confidence)
+        : itemized ? await checkPracticeQuestion(id, question.id, base.revision, [], undefined, mapToItems(question, selected), confidence)
+        : await checkPracticeQuestion(id, question.id, base.revision, selected, undefined, undefined, confidence)
       const answers = [...base.answers.filter((x) => x.questionId !== question.id),
-        shortAnswer ? { questionId: question.id, selectedAnswerIds: [], text: outcome.result.text }
+        { ...(shortAnswer ? { questionId: question.id, selectedAnswerIds: [], text: outcome.result.text }
           : itemized ? { questionId: question.id, selectedAnswerIds: [], items: outcome.result.items }
-          : { questionId: question.id, selectedAnswerIds: outcome.result.selectedAnswerIds }]
+          : { questionId: question.id, selectedAnswerIds: outcome.result.selectedAnswerIds }), ...(confidence ? { confidence } : {}) }]
       setSession({ ...base, revision: outcome.revision, answers,
         checked: [...(base.checked || []).filter((x) => x.questionId !== question.id), outcome.result] })
       setChoices((old) => ({ ...old, [question.id]: shortAnswer ? outcome.result.text ?? ''
@@ -232,6 +242,14 @@ export default function PracticeSessionPage() {
   }
 
   const choose = (question, values) => { setChoices((old) => ({ ...old, [question.id]: values })); setDirty(true) }
+  const chooseConfidence = (question, value) => { setConfidences((old) => ({ ...old, [question.id]: value })); setDirty(true) }
+  // To-be T23 (Q23-7): "Thêm vào sổ" từ trang xem lại (phiên đã nộp)
+  const note = async (questionId) => {
+    setBusy(true); setError('')
+    try { await addToNotebook('practice', id, questionId); setNoted((old) => new Set(old).add(questionId)) }
+    catch (failure) { setError(reviewErrorMessage(failure)) }
+    finally { setBusy(false) }
+  }
 
   const finished = session?.state === 'finished'
   const allItems = finished ? review?.questions || [] : session?.questions || []
@@ -270,7 +288,7 @@ export default function PracticeSessionPage() {
 
   return <section className="page-body attempt-page">
     <div className="attempt-topbar">
-      <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/student/practice')}>Luyện tập</Button>
+      <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate(isReview ? '/student/review' : '/student/practice')}>{isReview ? 'Ôn tập' : 'Luyện tập'}</Button>
       <Button icon={<ReloadOutlined />} onClick={load} disabled={busy}>Tải lại từ máy chủ</Button>
     </div>
     {error && <Alert type="error" showIcon title={error} className="page-alert" closable onClose={() => setError('')} />}
@@ -280,7 +298,8 @@ export default function PracticeSessionPage() {
         <div className="attempt-head__meta">
           {session.kind === 'mock'
             ? <>Thời lượng: {session.durationMinutes} phút  |  {session.questionCount} câu  |  Không tính điểm lớp</>
-            : <>Chế độ hiện đáp án: {MODE_LABELS[session.revealMode] || session.revealMode}  |  {session.questionCount} câu</>}
+            : isReview ? <>Ôn các câu đến hạn theo lịch FSRS  |  {session.questionCount} câu  |  Kiểm tra từng câu{cbm ? '  |  Chấm theo độ chắc chắn' : ''}</>
+            : <>Chế độ hiện đáp án: {MODE_LABELS[session.revealMode] || session.revealMode}  |  {session.questionCount} câu{cbm ? '  |  Chấm theo độ chắc chắn' : ''}</>}
         </div>
         {remaining != null && <div className={`attempt-clock ${remaining <= 300 ? 'attempt-clock--warn' : ''}`}>
           <div>
@@ -294,7 +313,9 @@ export default function PracticeSessionPage() {
             ? <span>Kết quả: <strong className="practice-score">{session.correctCount}/{session.questionCount}</strong> câu đúng
               {/* T21: điểm (chấm từng phần) khi khác số câu đúng */}
               {session.score != null && Number(session.score) !== session.correctCount &&
-                <span className="practice-points"> · điểm <strong>{formatPoints(session.score)}/{session.questionCount}</strong></span>}</span>
+                <span className="practice-points"> · điểm <strong>{formatPoints(session.score)}/{session.questionCount}</strong></span>}
+              {/* T23: điểm CBM (LAPT) hiện riêng */}
+              {session.cbmScore != null && <span className="practice-points"> · CBM <strong>{cbmLabel(session.cbmScore)}</strong></span>}</span>
             : <span>Bản nháp #{session.revision}{dirty ? ' · chưa lưu' : ' · đã lưu'}</span>}
           <StatusTag tone={finished ? 'success' : timeUp ? 'warning' : 'info'}>{finished ? 'Đã nộp' : timeUp ? 'Hết giờ' : 'Đang làm'}</StatusTag>
         </div>
@@ -327,8 +348,11 @@ export default function PracticeSessionPage() {
         </aside>
 
         {question && <Card className={`attempt-question ${finished || result ? 'review-question' : ''}`}
-          extra={<Button type="text" icon={flags.has(question.id) ? <FlagFilled className="legend-flag" /> : <FlagOutlined />}
-            onClick={() => flagToggle(question.id)}>{flags.has(question.id) ? 'Bỏ đánh dấu' : 'Đánh dấu'}</Button>}
+          extra={<Space size={0} wrap>
+            {finished && <Button type="text" icon={<BookOutlined />} disabled={busy || noted.has(question.id)}
+              onClick={() => note(question.id)}>{noted.has(question.id) ? 'Đã thêm vào sổ' : 'Thêm vào sổ'}</Button>}
+            <Button type="text" icon={flags.has(question.id) ? <FlagFilled className="legend-flag" /> : <FlagOutlined />}
+              onClick={() => flagToggle(question.id)}>{flags.has(question.id) ? 'Bỏ đánh dấu' : 'Đánh dấu'}</Button></Space>}
           title={<span>Câu <strong className="attempt-question__no">{number}/{allItems.length}</strong>
             {question.questionTypeId === 3 && <Tag className="ml-2" color="blue">Chọn nhiều đáp án</Tag>}
             {isShortAnswer(question) && <Tag className="ml-2" color="purple">Điền ngắn</Tag>}
@@ -336,7 +360,9 @@ export default function PracticeSessionPage() {
             {isStatements(question) && <Tag className="ml-2" color="cyan">Đúng/Sai từng mệnh đề</Tag>}
             {/* T21: Đúng / Đúng một phần / Sai (+ thời gian làm câu khi xem lại) */}
             {(result || finished) && <ReviewScore isCorrect={(result || reviewMap[question.id])?.isCorrect}
-              scoreFraction={(result || reviewMap[question.id])?.scoreFraction} timeMs={finished ? reviewMap[question.id]?.timeMs : null} />}</span>}>
+              scoreFraction={(result || reviewMap[question.id])?.scoreFraction} timeMs={finished ? reviewMap[question.id]?.timeMs : null} />}
+            {cbm && (finished ? question.confidence : result && confidences[question.id]) &&
+              <Tag className="ml-2">{confidenceLabel(finished ? question.confidence : confidences[question.id])}</Tag>}</span>}>
           {/* To-be T18: đoạn dùng chung phía trên câu con */}
           <GroupPassage group={groupOf(finished ? review?.groups : session?.groups, question)} range={groupRange(allItems, question.groupId)}
             onMediaError={retryMedia} />
@@ -387,6 +413,15 @@ export default function PracticeSessionPage() {
                   <Space orientation="vertical">{question.options.map((option, i) =>
                     <Radio key={option.id} value={option.id}>{LETTERS[i] || i + 1}. {option.content}</Radio>)}</Space>
                 </Radio.Group>}
+          {/* To-be T23 (Q23-8): độ chắc chắn của câu (phiên CBM) */}
+          {cbm && !finished && !result && <div className="cbm-picker">
+            <Typography.Text strong>Độ chắc chắn:</Typography.Text>
+            <Radio.Group optionType="button" buttonStyle="solid" size="small" aria-label="Độ chắc chắn" disabled={busy || timeUp}
+              value={confidences[question.id]} onChange={(event) => chooseConfidence(question, event.target.value)}
+              options={CONFIDENCE_OPTIONS.map((option) => ({ value: option.value, label: option.label, title: option.hint }))} />
+            <Typography.Text type="secondary" className="cbm-picker__hint">
+              {confidences[question.id] ? CONFIDENCE_OPTIONS.find((x) => x.value === confidences[question.id])?.hint : 'Đúng +1/+2/+3, sai 0/−2/−6'}</Typography.Text>
+          </div>}
           <div className="attempt-question__footer">
             {!finished && !result && perQuestion
               ? <Button type="primary" ghost icon={<CheckOutlined />} loading={busy}
