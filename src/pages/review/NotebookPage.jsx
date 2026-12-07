@@ -14,6 +14,7 @@ import { groupOf } from '../../services/questionGroupView'
 import { hasItems, reviewRows } from '../../services/itemAnswerView'
 import { isShortAnswer } from '../../services/shortAnswerView'
 import { ROUTES } from '../../data/constants'
+import OptionExplanation from '../../components/question/OptionExplanation'   // To-be T27
 
 const LETTERS = 'ABCDEFGHIJ'
 const PAGE_SIZE = 20
@@ -67,6 +68,8 @@ function NotebookDetail({ questionId, onChanged, onRemoved }) {
     {!isShortAnswer(q) && !hasItems(q) && q.options.map((option, i) => <div key={option.id} className={`review-option ${option.isCorrect ? 'is-correct' : ''}`}>
       {LETTERS[i] || i + 1}. {option.content}
       {option.isCorrect && <Tag color="green" className="ml-2">Đáp án đúng</Tag>}
+      {/* To-be T27: sổ lỗi sai là của chính học viên, câu đã được xem đáp án → hiện lời giải mọi phương án */}
+      <OptionExplanation text={option.explanation} />
     </div>)}
     {q.explanation && <div className="review-explanation">
       <Typography.Text strong>Lời giải</Typography.Text>

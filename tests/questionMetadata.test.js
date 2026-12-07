@@ -16,7 +16,8 @@ test('questionBody always sends chapterId, explanation, tagIds, documentPath (PU
   assert.equal(body.explanation, null)
   assert.deepEqual(body.tagIds, [])
   assert.equal(body.content, 'Câu 1')
-  assert.deepEqual(body.answers, [{ content: 'A', isCorrect: true }, { content: 'B', isCorrect: false }])
+  // To-be T27: loại 1–3 luôn gửi lời giải phương án (null khi trống) để PUT không xóa mất
+  assert.deepEqual(body.answers, [{ content: 'A', isCorrect: true, explanation: null }, { content: 'B', isCorrect: false, explanation: null }])
 })
 
 test('questionBody trims explanation, dedupes tags, keeps documentPath of the edited question', () => {

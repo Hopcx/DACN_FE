@@ -166,6 +166,12 @@
 /* To-be T24: gợi ý hiểu sai dưới phương án sai đã chọn */
 .misconception-hint { margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: #fff7e6; color: #7c4a03; border-left: 3px solid #d46b08; font-size: 13px; }
 .misconception-hint strong { color: #613400; }
+/* To-be T27: lời giải từng phương án */
+.option-explanation { margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: #f0f9ff; color: #0c4a6e; border-left: 3px solid #0369a1; font-size: 13px; white-space: pre-wrap; }
+.option-explanation strong { color: #082f49; }
+/* WCAG 2.2 AA (phát hiện ở smoke T27): chữ tag đỏ mặc định #ff4d4f/#fff2f0 ≈ 3:1 → #a8071a (≈ 6.8:1) */
+body .ant-tag.ant-tag-error:not(.ant-tag-disabled).ant-tag-outlined,
+body .ant-tag.ant-tag-error:not(.ant-tag-disabled).ant-tag-filled { color: #a8071a; }
 .notebook-row__misconception { display: block; font-size: 12px; }
 .analysis-misconceptions { display: flex; flex-direction: column; gap: 8px; }
 .analysis-misconception { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid #ffd591; border-radius: 8px; background: #fffbf2; }
@@ -176,6 +182,18 @@
 .answer-misconceptions__option { flex: 1; min-width: 0; }
 .answer-misconceptions__select { width: 300px; flex: none; }
 .answer-misconceptions__quick { width: 100%; }
+.option-explanations { display: flex; flex-direction: column; gap: 12px; }
+.option-explanations__option { margin-bottom: 4px; font-weight: 500; }
+.ai-assist { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; }
+.ai-assist__warning { margin: 6px 0 0 !important; font-size: 12px; }
+/* WCAG 2.2 AA: chữ phụ / bộ đếm ký tự mặc định của antd (#969da6 ≈ 2.7:1) → #475569 (≈ 7:1) */
+.option-explanation-modal .ant-typography-secondary,
+.option-explanation-modal .ant-input-data-count { color: #475569; }
+/* Nút "Bỏ nháp" (danger viền): #ff4d4f ≈ 3.3:1 → #cf1322 (≈ 5.9:1) */
+.option-explanation-modal .ant-btn-dangerous.ant-btn-variant-outlined:not(:disabled) { color: #cf1322; border-color: #cf1322; }
+.answer-editor__explanation { margin-top: 4px; }
+.ai-usage { display: flex; flex-wrap: wrap; gap: 24px; }
+.ai-usage strong { display: block; font-size: 20px; }
 .attempt-notice { padding-left: 18px; margin: 0; display: grid; gap: 8px; color: #334155; }
 .integrity-summary { margin: 16px 0; display: grid; gap: 8px; }
 .integrity-summary__numbers { margin: 0 !important; }

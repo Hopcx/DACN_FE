@@ -17,6 +17,8 @@ import { getExams } from '../../services/examService'
 import { getQuestionsPage } from '../../services/questionService'
 import { subjectsApi } from '../../services/catalogService'
 import { getApiError } from '../../api/response'
+import { getAiUsage } from '../../services/aiService'   // To-be T27
+import { formatUsd } from '../../services/aiView'
 import { ROUTES } from '../../data/constants'
 import './adminDashboard.css'
 
@@ -60,6 +62,7 @@ export default function AdminDashboardPage() {
   const [fallback, setFallback] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [aiUsage, setAiUsage] = useState(null)   // To-be T27: chỉ Admin; lỗi/không có quyền → ẩn thẻ
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -72,6 +75,12 @@ export default function AdminDashboardPage() {
     } finally { setLoading(false) }
   }, [])
   useEffect(() => { load() }, [load])
+  useEffect(() => {
+    if (String(user?.levelId) !== '1') return undefined
+    let alive = true
+    getAiUsage().then((value) => { if (alive) setAiUsage(value) }).catch(() => {})
+    return () => { alive = false }
+  }, [user?.levelId])
 
   const attempts = data?.attempts
   const counts = data?.counts || fallback || {}
@@ -146,6 +155,17 @@ export default function AdminDashboardPage() {
             ]} />
         </PageCard>
       </>}
+      {aiUsage && <PageCard>
+        <h2 className="page-section-title">Trợ lý AI — tháng {aiUsage.month} {!aiUsage.enabled && <small>(đang tắt)</small>}</h2>
+        <div className="ai-usage" data-testid="ai-usage">
+          <span><strong>{formatUsd(aiUsage.spentUsd)}</strong><small>đã dùng / ngân sách {formatUsd(aiUsage.budgetUsd)}</small></span>
+          <span><strong>{number(aiUsage.calls)}</strong><small>lượt soạn nháp</small></span>
+          <span><strong>{number(aiUsage.approved)}</strong><small>đã duyệt</small></span>
+          <span><strong>{number(aiUsage.rejected)}</strong><small>đã bỏ</small></span>
+          <span><strong>{number(aiUsage.drafts)}</strong><small>chờ duyệt</small></span>
+        </div>
+        <p className="dash-note">Mô hình: {aiUsage.model}. Chỉ tính lượt gọi thật (bản nháp dùng lại từ bộ nhớ đệm không tốn phí).</p>
+      </PageCard>}
       {fallback && <Alert type="info" showIcon className="dash-fallback"
         title="Tài khoản của bạn chỉ xem được số liệu danh mục. Số liệu lượt thi và lịch hôm nay dành cho quản trị viên." />}
     </section>

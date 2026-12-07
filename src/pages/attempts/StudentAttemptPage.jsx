@@ -15,6 +15,7 @@ import { ItemAnswerInput, ItemAnswerReview } from '../../components/question/Ite
 import GroupPassage from '../../components/question/GroupPassage'
 import ReviewScore from '../../components/question/ReviewScore'
 import MisconceptionHint from '../../components/question/MisconceptionHint'
+import OptionExplanation from '../../components/question/OptionExplanation'   // To-be T27
 import { groupOf, groupRange } from '../../services/questionGroupView'
 import { hasItems, isMatching, isStatements } from '../../services/itemAnswerView'
 import { formatDuration, reviewErrorMessage, reviewQuestionState } from '../../services/attemptReview'
@@ -574,6 +575,7 @@ export default function StudentAttemptPage() {
                 {picked && <Tag color={option.isCorrect ? 'green' : 'red'} className="ml-2">Câu trả lời của bạn</Tag>}
                 {option.isCorrect && <Tag color="green" className="ml-2">Đáp án đúng</Tag>}
                 <MisconceptionHint hint={option.misconception} />
+                <OptionExplanation text={option.explanation} />
               </div>
             })}
             {!isShortAnswer(reviewQuestion) && reviewQuestionState(reviewQuestion) === 'empty' && <Typography.Text type="secondary">Bạn chưa trả lời câu này.</Typography.Text>}
