@@ -90,6 +90,9 @@ export default function StudentSchedulesPage() {
         <li><BankOutlined /> Phòng thi: {row.roomName || '—'}</li>
         {row.securityLevel === 1 && <li><Tag color="purple">{securityLabel(1)}</Tag> Chỉ làm trên thiết bị đã bắt đầu, trong mạng phòng thi</li>}
         <li><CalendarOutlined /> Thời gian: {range || `${formatScheduleTime(row.startTime, row.timeZoneStatus)} – ${formatScheduleTime(row.endTime, row.timeZoneStatus)}`}</li>
+        {row.durationMinutes > 0 && <li><ClockCircleOutlined /> Thời lượng: {row.durationMinutes} phút
+          {/* To-be T26: gia hạn theo hồ sơ học viên */}
+          {row.extraMinutes > 0 && <span data-testid="schedule-extra"> (+{row.extraMinutes} phút gia hạn)</span>}</li>}
         {row.scheduleState === 'open' && secondsLeft > 0 && <li><ClockCircleOutlined /> Còn lại: {formatDuration(secondsLeft)}</li>}
       </ul>
       {row.scheduleState === 'upcoming' && <div className="schedule-card__notice">

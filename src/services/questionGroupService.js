@@ -9,5 +9,7 @@ export const createQuestionGroup = async (body) => readPayload(await axiosClient
 export const updateQuestionGroup = async (id, body) => readPayload(await axiosClient.put(`${base}/${id}`, body))
 export const setQuestionGroupStatus = async (id, status) => readPayload(await axiosClient.put(`${base}/${id}/status`, { status }))
 export const deleteQuestionGroup = async (id) => readPayload(await axiosClient.delete(`${base}/${id}`))
-export const attachGroupMedia = async (id, mediaId) => readPayload(await axiosClient.post(`${base}/${id}/media`, { mediaId }))
+export const attachGroupMedia = async (id, mediaId, altText) => readPayload(await axiosClient.post(`${base}/${id}/media`, { mediaId, altText }))
+// To-be T26: sửa mô tả ảnh của đoạn (được cả khi đoạn đã khóa)
+export const updateGroupMediaAlt = async (id, mediaId, altText) => readPayload(await axiosClient.put(`${base}/${id}/media/${mediaId}`, { altText }))
 export const detachGroupMedia = async (id, mediaId) => readPayload(await axiosClient.delete(`${base}/${id}/media/${mediaId}`))

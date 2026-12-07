@@ -23,6 +23,7 @@ import { getAttempt, getAttemptReview, getVisibilityCount, recordVisibilityHidde
 import { dropSent, enqueue, FLUSH_INTERVAL_MS, LOCK_MESSAGES, lockKind, makeEvent, takeBatch } from '../../services/integrityView'
 import { getMySchedules } from '../../services/scheduleService'
 import { formatClock, formatVnMoment, formatVnSeconds } from '../../utils/duration'
+import { extraNotice, extraTimeLabel, MILESTONES, milestoneMessage, nextMilestone } from '../../services/timerAnnounce'
 import useReviewFlags from '../../hooks/useReviewFlags'
 import { keptAfterToggle, visibleQuestions } from '../../services/reviewFlags'
 import { createTimer, focusQuestion, setVisible, totalsAt, unsentMs, withTimes } from '../../services/questionTimer'
@@ -81,7 +82,8 @@ export default function StudentAttemptPage() {
   const integrityKey = `attempt-integrity-pending:${id}`
   const integritySending = useRef(false)
   // Gửi hàng đợi sự kiện trình duyệt theo lô; lỗi → giữ lại, gửi lần sau (server nhận tới 5 phút sau khi kết thúc)
-  const flushIntegrity = useCallback(async () => {
+  // Review T26 #1: poll = true (chu kỳ 30 giây) → hàng đợi rỗng vẫn gửi lô rỗng để nhận hạn nộp mới khi giáo viên cộng giờ
+  const flushIntegrity = useCallback(async (poll = false) => {
     if (integritySending.current) return
     integritySending.current = true
     try {
@@ -89,8 +91,14 @@ export default function StudentAttemptPage() {
         let queue
         try { queue = JSON.parse(sessionStorage.getItem(integrityKey) || '[]') } catch { queue = [] }
         const batch = takeBatch(queue)
-        if (batch.length === 0) break
-        try { await recordIntegrityEvents(id, batch) }
+        if (batch.length === 0 && !(poll && round === 0)) break
+        try {
+          const result = await recordIntegrityEvents(id, batch)
+          // To-be T26: giảng viên cộng giờ → hạn nộp mới đi kèm phản hồi
+          if (result?.deadline) setAttempt((prev) => prev && prev.state === 'inProgress'
+            && (prev.deadline !== result.deadline || prev.extraMinutesGranted !== result.extraMinutesGranted)
+            ? { ...prev, deadline: result.deadline, extraMinutesGranted: result.extraMinutesGranted ?? prev.extraMinutesGranted } : prev)
+        }
         catch (failure) {
           // Lượt đã đóng quá lâu / không còn quyền → bỏ hàng đợi; lỗi mạng → giữ lại
           if ([400, 403, 404, 409].includes(failure?.response?.status)) sessionStorage.removeItem(integrityKey)
@@ -99,6 +107,7 @@ export default function StudentAttemptPage() {
         let latest
         try { latest = JSON.parse(sessionStorage.getItem(integrityKey) || '[]') } catch { latest = [] }
         sessionStorage.setItem(integrityKey, JSON.stringify(dropSent(latest, batch)))
+        if (batch.length === 0) break
       }
     } finally { integritySending.current = false }
   }, [id, integrityKey])
@@ -210,7 +219,7 @@ export default function StudentAttemptPage() {
     window.addEventListener('focus', onFocus)
     window.addEventListener('offline', onOffline)
     window.addEventListener('online', onOnline)
-    const timer = window.setInterval(() => void flushIntegrity(), FLUSH_INTERVAL_MS)
+    const timer = window.setInterval(() => void flushIntegrity(true), FLUSH_INTERVAL_MS)
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
       document.removeEventListener('fullscreenchange', onFullscreen)
@@ -322,6 +331,52 @@ export default function StudentAttemptPage() {
     document.addEventListener('visibilitychange', onVisibility)
     return () => { document.removeEventListener('visibilitychange', onVisibility); timerRef.current = focusQuestion(timerRef.current, null, performance.now()) }
   }, [])
+  // To-be T26 (WCAG 2.2): nhắc giờ ở mốc 10/5/1 phút qua vùng aria-live; hết giờ → role=alert; cộng giờ → thông báo
+  const announcedRef = useRef(new Set())
+  // Review T26 #1: đồng hồ chạm 0 → hỏi lại máy chủ một lần (có thể vừa được cộng giờ) trước khi báo hết giờ
+  const recheckedRef = useRef(false)
+  const [recheck, setRecheck] = useState(0)
+  const [announcement, setAnnouncement] = useState('')
+  const [timeUpNotice, setTimeUpNotice] = useState('')
+  const clockReady = attempt?.state === 'inProgress' && serverClock != null
+  useEffect(() => {
+    if (!clockReady) return
+    if (remaining === 0) {
+      // Chỉ hỏi hạn nộp (lô sự kiện rỗng) — không tải lại cả bài để khỏi mất đáp án chưa lưu
+      if (!recheckedRef.current) { recheckedRef.current = true; void flushIntegrity(true).finally(() => setRecheck((x) => x + 1)); return }
+      setTimeUpNotice('Đã hết thời gian làm bài. Bài làm được chốt theo bản nháp đã lưu.'); return
+    }
+    recheckedRef.current = false
+    const { milestone, announced } = nextMilestone(remaining, announcedRef.current)
+    if (milestone) { announcedRef.current = announced; setAnnouncement(milestoneMessage(milestone)) }
+  }, [clockReady, remaining, recheck]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Review T26 #6: đổi sang lượt khác (cùng component) → nhắc giờ lại từ đầu
+  useEffect(() => {
+    announcedRef.current = new Set(); recheckedRef.current = false; extraRef.current = null
+    setAnnouncement(''); setTimeUpNotice('')
+  }, [id])
+  const extraRef = useRef(null)
+  const extraGranted = attempt?.state === 'inProgress' ? attempt?.extraMinutesGranted ?? 0 : null
+  useEffect(() => {
+    if (extraGranted == null) { extraRef.current = null; return }
+    const notice = extraRef.current == null ? '' : extraNotice(extraRef.current, extraGranted)
+    extraRef.current = extraGranted
+    if (!notice) return
+    // Được cộng giờ (remaining đã tính theo hạn mới) → mốc còn phía trước sẽ được nhắc lại khi tới
+    announcedRef.current = new Set(MILESTONES.filter((m) => remaining <= m))
+    setTimeUpNotice('')
+    setAnnouncement(notice)
+  }, [extraGranted]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Chuyển câu → đưa tiêu điểm về tiêu đề câu (không làm khi mới tải trang)
+  const headingRef = useRef(null)
+  const movedRef = useRef(false)
+  const goTo = (index) => { movedRef.current = true; setCurrent(index) }
+  useEffect(() => {
+    if (!movedRef.current) return
+    movedRef.current = false
+    headingRef.current?.focus()
+  }, [current])
+  const skipToQuestion = (event) => { event.preventDefault(); headingRef.current?.focus() }
   const answeredCount = questions.filter((q) => hasAnswer(choices[q.id])).length
   const locked = busy || remaining === 0
   const meta = [
@@ -330,6 +385,9 @@ export default function StudentAttemptPage() {
   ].filter(Boolean)
 
   return <section className="page-body attempt-page">
+    {attempt?.state === 'inProgress' && <a href="#attempt-question" className="skip-link" onClick={skipToQuestion}>Bỏ qua tới câu hỏi</a>}
+    <div className="sr-only" role="status" aria-live="polite" data-testid="attempt-announce">{announcement}</div>
+    <div className="sr-only" role="alert" data-testid="attempt-timeup">{timeUpNotice}</div>
     <div className="attempt-topbar">
       <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/student/schedules')}>Làm bài thi</Button>
       <Space>
@@ -353,8 +411,12 @@ export default function StudentAttemptPage() {
           <div>
             <div className="attempt-clock__label"><ClockCircleOutlined /> Thời gian còn lại (đồng bộ theo máy chủ)</div>
             <div className="attempt-clock__sub">Hạn nộp: {formatVnMoment(attempt.deadline)} (GMT+7 - Việt Nam)</div>
+            {(attempt.extraTimePercent > 0 || attempt.extraMinutesGranted > 0) && <div className="attempt-clock__sub" data-testid="attempt-extra">
+              {attempt.extraTimePercent > 0 && <Tag color="blue">{extraTimeLabel(attempt.extraTimePercent)}</Tag>}
+              {attempt.extraMinutesGranted > 0 && <span>Giảng viên đã cộng thêm {attempt.extraMinutesGranted} phút</span>}
+            </div>}
           </div>
-          <div className="attempt-clock__value">{formatClock(remaining)}</div>
+          <div className="attempt-clock__value" role="timer" aria-live="off" aria-label="Thời gian còn lại">{formatClock(remaining)}</div>
         </div>}
         <div className="attempt-head__stats">
           {attempt.state === 'inProgress' && <span>Bản nháp #{attempt.revision}{dirty ? ' · chưa lưu' : ' · đã lưu'}</span>}
@@ -373,27 +435,28 @@ export default function StudentAttemptPage() {
               <span><i className="dot" />Chưa trả lời</span>
               <span><FlagFilled className="legend-flag" />Đánh dấu</span>
             </div>
-            <div className="attempt-palette__grid">{questions.map((item, index) => {
+            <nav className="attempt-palette__grid" aria-label="Chọn câu hỏi">{questions.map((item, index) => {
               const answered = hasAnswer(choices[item.id])
               const classes = ['palette-item', answered && 'is-answered', index === current && 'is-current', flags.has(item.id) && 'is-flagged']
-              return <button type="button" key={item.id} className={classes.filter(Boolean).join(' ')}
-                aria-label={`Câu ${index + 1}${answered ? ', đã trả lời' : ''}`} onClick={() => setCurrent(index)}>{index + 1}</button>
-            })}</div>
+              return <button type="button" key={item.id} className={classes.filter(Boolean).join(' ')} aria-current={index === current ? 'step' : undefined}
+                aria-label={`Câu ${index + 1}${answered ? ', đã trả lời' : ', chưa trả lời'}${flags.has(item.id) ? ', đã đánh dấu' : ''}`} onClick={() => goTo(index)}>{index + 1}</button>
+            })}</nav>
             <div className="attempt-palette__summary">Đã trả lời {answeredCount}/{questions.length} câu</div>
           </aside>
 
-          {question && <Card className="attempt-question" id={`question-${question.id}`}
-            title={<span>Câu <strong className="attempt-question__no">{current + 1}/{questions.length}</strong>
+          {question && <Card className="attempt-question" id="attempt-question"
+            title={<h3 className="attempt-question__heading" ref={headingRef} tabIndex={-1} id={`question-${question.id}`}>Câu <strong className="attempt-question__no">{current + 1}/{questions.length}</strong>
               {question.questionTypeId === 3 && <Tag className="ml-2" color="blue">Chọn nhiều đáp án</Tag>}
               {isShortAnswer(question) && <Tag className="ml-2" color="purple">Điền ngắn</Tag>}
               {isMatching(question) && <Tag className="ml-2" color="geekblue">Ghép cặp</Tag>}
-              {isStatements(question) && <Tag className="ml-2" color="cyan">Đúng/Sai từng mệnh đề</Tag>}</span>}
-            extra={<Button type="text" icon={flags.has(question.id) ? <FlagFilled className="legend-flag" /> : <FlagOutlined />}
+              {isStatements(question) && <Tag className="ml-2" color="cyan">Đúng/Sai từng mệnh đề</Tag>}</h3>}
+            extra={<Button type="text" className="attempt-flag-btn" aria-pressed={flags.has(question.id)} icon={flags.has(question.id) ? <FlagFilled className="legend-flag" /> : <FlagOutlined />}
               onClick={() => toggleFlag(question.id)}>{flags.has(question.id) ? 'Bỏ đánh dấu' : 'Đánh dấu'}</Button>}>
             {/* To-be T18: đoạn dùng chung phía trên câu con */}
             <GroupPassage group={groupOf(attempt.groups, question)} range={groupRange(questions, question.groupId)} onMediaError={retryMedia} />
-            <Typography.Paragraph className="attempt-question__content">{question.content}</Typography.Paragraph>
+            <Typography.Paragraph className="attempt-question__content" id={`question-content-${question.id}`}>{question.content}</Typography.Paragraph>
             <QuestionMediaView media={question.media} onMediaError={retryMedia} />
+            <div role="group" aria-labelledby={`question-${question.id} question-content-${question.id}`}>
             {hasItems(question)
               ? <ItemAnswerInput question={question} disabled={locked} value={choices[question.id]} onChange={(next) => choose(question, next)} />
               : isShortAnswer(question)
@@ -407,13 +470,14 @@ export default function StudentAttemptPage() {
                   <Space orientation="vertical">{question.options.map((option, i) =>
                     <Radio key={option.id} value={option.id}>{LETTERS[i] || i + 1}. {option.content}</Radio>)}</Space>
                 </Radio.Group>}
+            </div>
             <div className="attempt-question__footer">
               <Button type="link" disabled={locked || !hasAnswer(choices[question.id])}
                 onClick={() => choose(question, isShortAnswer(question) ? '' : hasItems(question) ? {} : [])}>
                 {isShortAnswer(question) || hasItems(question) ? 'Xóa câu trả lời' : 'Bỏ chọn'}</Button>
               <Space>
-                <Button icon={<LeftOutlined />} disabled={current === 0} onClick={() => setCurrent((x) => x - 1)}>Câu trước</Button>
-                <Button disabled={current >= questions.length - 1} onClick={() => setCurrent((x) => x + 1)}>Câu sau <RightOutlined /></Button>
+                <Button icon={<LeftOutlined />} disabled={current === 0} onClick={() => goTo(current - 1)}>Câu trước</Button>
+                <Button disabled={current >= questions.length - 1} onClick={() => goTo(current + 1)}>Câu sau <RightOutlined /></Button>
               </Space>
             </div>
           </Card>}
@@ -483,7 +547,7 @@ export default function StudentAttemptPage() {
             <div className="attempt-palette__grid">{reviewQuestions.map(({ question: item, number }, index) => {
               const answered = reviewQuestionState(item) === 'answered'
               const classes = ['palette-item', answered && 'is-answered', index === reviewCurrent && 'is-current', flags.has(item.id) && 'is-flagged']
-              return <button type="button" key={item.id} className={classes.filter(Boolean).join(' ')}
+              return <button type="button" key={item.id} className={classes.filter(Boolean).join(' ')} aria-current={index === reviewCurrent ? 'step' : undefined}
                 aria-label={`Câu ${number}${answered ? ', đã trả lời' : ''}`} onClick={() => setReviewIndex(index)}>{number}</button>
             })}</div>
             {onlyFlagged && reviewQuestions.length === 0 && <Typography.Text type="secondary">Chưa đánh dấu câu nào.</Typography.Text>}

@@ -9,3 +9,6 @@ export const rebindAttempt = async (attemptId, reason) =>
   readPayload(await axiosClient.post(`/integrity/attempts/${attemptId}/rebind`, { reason: reason || null }))
 export const requestVoid = async (attemptId, reason) =>
   readPayload(await axiosClient.post(`/integrity/attempts/${attemptId}/void-request`, { reason }))
+// To-be T26: cộng giờ cho lượt đang làm (1–60 phút, lý do bắt buộc)
+export const extendAttempt = async (attemptId, minutes, reason) =>
+  readPayload(await axiosClient.post(`/integrity/attempts/${attemptId}/extend`, { minutes, reason }))

@@ -50,3 +50,7 @@ export async function downloadClassReport(classId, fallbackName) {
     throw failure
   }
 }
+// To-be T26: gia hạn thời gian làm bài theo học viên (0/25/50/100 %)
+export const getClassAccommodations = async (classId) => readPayload(await axiosClient.get(`/teacher/classes/${classId}/accommodations`))
+export const setClassAccommodation = async (classId, userId, extraTimePercent) =>
+  readPayload(await axiosClient.put(`/teacher/classes/${classId}/accommodations/${userId}`, { extraTimePercent }))

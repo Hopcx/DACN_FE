@@ -29,6 +29,7 @@ export const KIND_LABELS = {
   offline: 'Mất mạng', online: 'Có mạng lại',
   otherDevice: 'Thiết bị/tab khác', rebound: 'Cho làm tiếp trên thiết bị mới', ipChanged: 'Đổi IP', ipBlocked: 'Bị chặn: IP ngoài phòng máy',
   voided: 'Admin hủy kết quả', voidRequested: 'Giáo viên đề nghị hủy',
+  timeExtended: 'Cộng thêm giờ làm bài',
 }
 export const kindLabel = (kind) => KIND_LABELS[kind] || kind
 // Sự kiện đáng chú ý (tô màu trên dòng thời gian)
@@ -44,6 +45,13 @@ export function describeEvent(event) {
   const d = parse(event?.detail)
   if (!d) return ''
   const parts = []
+  // To-be T26: cộng giờ — số phút lần này, tổng đã cộng, lý do (không in thời điểm thô)
+  if (event.kind === 'timeExtended') {
+    if (Number.isFinite(d.minutes)) parts.push(`+${d.minutes} phút`)
+    if (Number.isFinite(d.total)) parts.push(`tổng ${d.total} phút`)
+    if (typeof d.reason === 'string' && d.reason) parts.push(`lý do: ${d.reason}`)
+    return parts.join(' · ')
+  }
   if (Number.isFinite(d.durationMs)) parts.push(`rời ${Math.round(d.durationMs / 1000)} giây`)
   if (Number.isFinite(d.length)) parts.push(`${d.length} ký tự`)
   if (d.from) parts.push(`từ ${d.from}`)
@@ -111,4 +119,27 @@ export function noticeLines(securityLevel) {
   ]
   if (Number(securityLevel) === 1) lines.unshift('Lịch thi phòng máy: bài chỉ làm được trên thiết bị (trình duyệt) đã bắt đầu, trong mạng của phòng thi.')
   return lines
+}
+
+// ===== To-be T26 (Q26-5 a): cộng giờ cho lượt đang làm =====
+export const EXTEND_MIN = 1
+export const EXTEND_MAX = 60
+export const EXTEND_TOTAL_MAX = 120
+const EXTEND_ERRORS = {
+  REASON_REQUIRED: 'Cần nhập lý do cộng giờ.',
+  INVALID_EXTEND_MINUTES: `Số phút cộng mỗi lần từ ${EXTEND_MIN} đến ${EXTEND_MAX}.`,
+  ATTEMPT_CLOSED: 'Lượt thi đã kết thúc, không cộng giờ được.',
+  EXTEND_LIMIT_REACHED: `Tổng số phút cộng thêm không vượt quá ${EXTEND_TOTAL_MAX} phút.`,
+}
+export function extendErrorMessage(failure, fallback) {
+  const message = failure?.response?.data?.message
+  return EXTEND_ERRORS[message] || fallback || message || 'Không cộng giờ được.'
+}
+// Kiểm tra nhập trước khi gửi: '' = hợp lệ
+export function extendInputError(minutes, reason, alreadyGranted = 0) {
+  const value = Number(minutes)
+  if (!Number.isInteger(value) || value < EXTEND_MIN || value > EXTEND_MAX) return EXTEND_ERRORS.INVALID_EXTEND_MINUTES
+  if ((Number(alreadyGranted) || 0) + value > EXTEND_TOTAL_MAX) return EXTEND_ERRORS.EXTEND_LIMIT_REACHED
+  if (!String(reason || '').trim()) return EXTEND_ERRORS.REASON_REQUIRED
+  return ''
 }
