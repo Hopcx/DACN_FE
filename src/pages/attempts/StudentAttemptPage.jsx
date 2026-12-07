@@ -19,7 +19,8 @@ import { groupOf, groupRange } from '../../services/questionGroupView'
 import { hasItems, isMatching, isStatements } from '../../services/itemAnswerView'
 import { formatDuration, reviewErrorMessage, reviewQuestionState } from '../../services/attemptReview'
 import { getAttempt, getAttemptReview, getVisibilityCount, recordVisibilityHidden,
-  saveAttempt, submitAttempt } from '../../services/attemptService'
+  recordIntegrityEvents, saveAttempt, submitAttempt } from '../../services/attemptService'
+import { dropSent, enqueue, FLUSH_INTERVAL_MS, LOCK_MESSAGES, lockKind, makeEvent, takeBatch } from '../../services/integrityView'
 import { getMySchedules } from '../../services/scheduleService'
 import { formatClock, formatVnMoment, formatVnSeconds } from '../../utils/duration'
 import useReviewFlags from '../../hooks/useReviewFlags'
@@ -75,11 +76,49 @@ export default function StudentAttemptPage() {
   // Review T21 N2: câu đang được đếm — để tải lại phiên (load) vẫn đếm tiếp câu đang xem
   const timedIdRef = useRef(null)
   const sentTimesRef = useRef({})
+  // To-be T25: bài bị khóa phiên ('locked') / IP ngoài phòng máy ('ip')
+  const [lock, setLock] = useState(null)
+  const integrityKey = `attempt-integrity-pending:${id}`
+  const integritySending = useRef(false)
+  // Gửi hàng đợi sự kiện trình duyệt theo lô; lỗi → giữ lại, gửi lần sau (server nhận tới 5 phút sau khi kết thúc)
+  const flushIntegrity = useCallback(async () => {
+    if (integritySending.current) return
+    integritySending.current = true
+    try {
+      for (let round = 0; round < 10; round++) {
+        let queue
+        try { queue = JSON.parse(sessionStorage.getItem(integrityKey) || '[]') } catch { queue = [] }
+        const batch = takeBatch(queue)
+        if (batch.length === 0) break
+        try { await recordIntegrityEvents(id, batch) }
+        catch (failure) {
+          // Lượt đã đóng quá lâu / không còn quyền → bỏ hàng đợi; lỗi mạng → giữ lại
+          if ([400, 403, 404, 409].includes(failure?.response?.status)) sessionStorage.removeItem(integrityKey)
+          break
+        }
+        let latest
+        try { latest = JSON.parse(sessionStorage.getItem(integrityKey) || '[]') } catch { latest = [] }
+        sessionStorage.setItem(integrityKey, JSON.stringify(dropSent(latest, batch)))
+      }
+    } finally { integritySending.current = false }
+  }, [id, integrityKey])
+  const recordEvent = useCallback((kind, extra) => {
+    let queue
+    try { queue = JSON.parse(sessionStorage.getItem(integrityKey) || '[]') } catch { queue = [] }
+    sessionStorage.setItem(integrityKey, JSON.stringify(enqueue(queue, makeEvent(kind, extra))))
+  }, [integrityKey])
+  const lockOrError = (failure, suffix) => {
+    const kind = lockKind(failure)
+    if (kind) setLock(kind)
+    else setError(`${getApiError(failure)}${suffix}`)
+  }
 
   const load = useCallback(async () => {
     setError('')
     try {
       const data = await getAttempt(id)
+      setLock(null)
+      void flushIntegrity()
       setAttempt(data)
       if (data.state !== 'inProgress') sessionStorage.removeItem(`attempt-visibility-pending:${id}`)
       setReview(null)
@@ -91,8 +130,11 @@ export default function StudentAttemptPage() {
       setVisibilityCount((await getVisibilityCount(id)).count)
       // Thông tin lớp/phòng/giờ kết thúc lấy từ lịch của chính học viên (không bắt buộc).
       getMySchedules().then((rows) => setSchedule(rows.find((row) => row.id === data.scheduleId) || null)).catch(() => {})
-    } catch (failure) { setError(getApiError(failure)) }
-  }, [id])
+    } catch (failure) {
+      const kind = lockKind(failure)
+      if (kind) { setLock(kind); setAttempt(null) } else setError(getApiError(failure))
+    }
+  }, [id, flushIntegrity])
   useEffect(() => { load() }, [load])
   // To-be T15: URL media hết hạn → lấy URL mới, chỉ thay media (không đụng đáp án đang chọn)
   const refreshMedia = useCallback(async () => {
@@ -135,6 +177,54 @@ export default function StudentAttemptPage() {
     void flush()
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [id, attempt?.state])
+  // To-be T25 (Q25-2 a): thu sự kiện trình duyệt khi đang làm — chỉ loại sự kiện + số liệu (độ dài, thời gian), không lưu nội dung
+  useEffect(() => {
+    if (attempt?.state !== 'inProgress') return undefined
+    let hiddenAt = document.visibilityState === 'hidden' ? Date.now() : null
+    let fullscreen = Boolean(document.fullscreenElement)
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return }
+      if (hiddenAt != null) recordEvent('visible', { durationMs: Math.max(0, Date.now() - hiddenAt) })
+      hiddenAt = null
+      void flushIntegrity()
+    }
+    const onBlur = () => recordEvent('blur')
+    const onFocus = () => recordEvent('focus')
+    const onFullscreen = () => {
+      const now = Boolean(document.fullscreenElement)
+      if (fullscreen && !now) recordEvent('fullscreenExit')
+      fullscreen = now
+    }
+    const selectionLength = () => (window.getSelection?.()?.toString() || '').length
+    const onCopy = () => recordEvent('copy', { length: selectionLength() })
+    const onCut = () => recordEvent('cut', { length: selectionLength() })
+    const onPaste = (event) => recordEvent('paste', { length: (event.clipboardData?.getData('text') || '').length })
+    const onOffline = () => recordEvent('offline')
+    const onOnline = () => { recordEvent('online'); void flushIntegrity() }
+    document.addEventListener('visibilitychange', onVisibility)
+    document.addEventListener('fullscreenchange', onFullscreen)
+    document.addEventListener('copy', onCopy)
+    document.addEventListener('cut', onCut)
+    document.addEventListener('paste', onPaste)
+    window.addEventListener('blur', onBlur)
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('online', onOnline)
+    const timer = window.setInterval(() => void flushIntegrity(), FLUSH_INTERVAL_MS)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      document.removeEventListener('fullscreenchange', onFullscreen)
+      document.removeEventListener('copy', onCopy)
+      document.removeEventListener('cut', onCut)
+      document.removeEventListener('paste', onPaste)
+      window.removeEventListener('blur', onBlur)
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('online', onOnline)
+      window.clearInterval(timer)
+      void flushIntegrity()
+    }
+  }, [attempt?.state, recordEvent, flushIntegrity])
   useEffect(() => {
     const timer = window.setInterval(() => setTick((x) => x + 1), 1000)
     return () => window.clearInterval(timer)
@@ -153,7 +243,7 @@ export default function StudentAttemptPage() {
       setAttempt(updated); setDirty(false)
       setLastSavedAt(updated.serverNow)
       setServerClock({ now: Date.parse(updated.serverNow), at: performance.now() })
-    } catch (failure) { setError(`${getApiError(failure)}. Tải lại để xem bản nháp trên máy chủ trước khi sửa tiếp.`) }
+    } catch (failure) { lockOrError(failure, '. Tải lại để xem bản nháp trên máy chủ trước khi sửa tiếp.') }
     finally { setBusy(false) }
   }
   saveRef.current = save
@@ -177,7 +267,7 @@ export default function StudentAttemptPage() {
       setAttempt(updated); setDirty(false)
       setReview(null)
       setServerClock({ now: Date.parse(updated.serverNow), at: performance.now() })
-    } catch (failure) { setError(`${getApiError(failure)}. Tải lại để xác nhận trạng thái trên máy chủ.`) }
+    } catch (failure) { lockOrError(failure, '. Tải lại để xác nhận trạng thái trên máy chủ.') }
     finally { setBusy(false) }
   }
   const choose = (question, values) => {
@@ -248,6 +338,13 @@ export default function StudentAttemptPage() {
       </Space>
     </div>
     {error && <Alert type="error" showIcon title={error} className="page-alert" />}
+    {/* To-be T25 (Q25-9 a): khóa phiên / IP ngoài phòng máy — thông báo rõ, không hiện dòng thời gian */}
+    {lock && <Alert type="warning" showIcon className="page-alert" data-testid="attempt-lock"
+      title={lock === 'ip' ? 'Không làm bài được từ mạng này' : 'Bài thi đang mở ở thiết bị khác'}
+      description={<Space direction="vertical">
+        <span>{LOCK_MESSAGES[lock]}</span>
+        <Button icon={<ReloadOutlined />} onClick={load}>Thử lại</Button>
+      </Space>} />}
     {attempt && <>
       <div className="attempt-head page-card">
         <h2 className="attempt-head__title">{attempt.examName || schedule?.examName || 'Bài thi'}</h2>
@@ -262,6 +359,7 @@ export default function StudentAttemptPage() {
         <div className="attempt-head__stats">
           {attempt.state === 'inProgress' && <span>Bản nháp #{attempt.revision}{dirty ? ' · chưa lưu' : ' · đã lưu'}</span>}
           <span>Số lần rời tab đã ghi nhận: {visibilityCount ?? 'đang tải'}</span>
+          {attempt.securityLevel === 1 && <Tag color="purple" icon={<LockOutlined />}>Phòng máy · chỉ thiết bị này</Tag>}
         </div>
       </div>
 

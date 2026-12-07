@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { Alert, Button, Col, DatePicker, Form, Input, Modal, Popconfirm, Row, Select, Table } from 'antd'
+import { Alert, Button, Col, DatePicker, Form, Input, Modal, Popconfirm, Row, Select, Table, Tag } from 'antd'
 import { DeleteOutlined, DisconnectOutlined, EditOutlined, PlusOutlined, ReloadOutlined, TeamOutlined } from '@ant-design/icons'
 import PageHeader from '../../components/ui/PageHeader'
 import PageCard from '../../components/ui/PageCard'
@@ -16,6 +16,9 @@ import { formatScheduleTime, toVietnamInput, vietnamInputToUtc } from '../../ser
 import { canChangeSchedule, scheduleChangeReason } from '../../services/schedulePolicy'
 import { clampPage, rowNumber, showTotalLabel } from '../../services/listView'
 import { assignableClasses, visibleSchedules } from '../../services/scheduleList'
+import { SECURITY_LEVELS, securityLabel } from '../../services/integrityView'
+import RoomNetworksModal from '../../components/integrity/RoomNetworksModal'
+import { getRoomNetworks } from '../../services/roomService'
 
 const statusOptions = [{ value: 2, label: 'Nháp' }, { value: 1, label: 'Hoạt động' }]
 const canChange = canChangeSchedule
@@ -43,6 +46,21 @@ export default function AdminSchedulesPage() {
   const [filters, setFilters] = useState({})
   const [page, setPage] = useState(1)
   const [classKeyword, setClassKeyword] = useState('')
+  const [networksRoom, setNetworksRoom] = useState(null)   // To-be T25
+  const formRoomId = Form.useWatch('roomId', form)
+  const formLevel = Form.useWatch('securityLevel', form)
+  // Review T25 #5: lịch Phòng máy mà phòng chưa khai dải mạng (hoặc chưa chọn phòng) thì không giới hạn IP → cảnh báo
+  const [roomNets, setRoomNets] = useState({ roomId: null, value: undefined })
+  useEffect(() => {
+    if (formLevel !== 1 || !formRoomId || networksRoom) return undefined
+    let alive = true
+    getRoomNetworks(formRoomId).then((data) => { if (alive) setRoomNets({ roomId: formRoomId, value: data.allowedNetworks || '' }) })
+      .catch(() => { if (alive) setRoomNets({ roomId: formRoomId, value: undefined }) })
+    return () => { alive = false }
+  }, [formLevel, formRoomId, networksRoom])
+  const labNetworkWarning = formLevel !== 1 ? ''
+    : !formRoomId ? 'Lịch Phòng máy chưa chọn phòng: chỉ khóa thiết bị, không giới hạn IP.'
+      : roomNets.roomId === formRoomId && roomNets.value === '' ? 'Phòng này chưa khai báo dải mạng: chỉ khóa thiết bị, không giới hạn IP.' : ''
   const requestRef = useRef(0)
 
   const load = useCallback(async () => {
@@ -92,8 +110,8 @@ export default function AdminSchedulesPage() {
     form.setFieldsValue(item ? {
       title: item.title, description: item.description, examId: item.examId,
       roomId: item.roomId, startTime: toVietnamInput(item.startTime),
-      endTime: toVietnamInput(item.endTime), status: item.status,
-    } : { status: 2 })
+      endTime: toVietnamInput(item.endTime), status: item.status, securityLevel: item.securityLevel ?? 0,
+    } : { status: 2, securityLevel: 0 })
     setFormOpen(true)
   }
 
@@ -113,6 +131,7 @@ export default function AdminSchedulesPage() {
         title: values.title.trim(), description: values.description?.trim() || null,
         examId: values.examId, subjectId: exam.subjectId,
         roomId: values.roomId ?? null, startTime, endTime, status: values.status,
+        securityLevel: values.securityLevel ?? 0,
       }
       if (editing) await updateSchedule(editing.id, body)
       else await createSchedule(body)
@@ -197,7 +216,7 @@ export default function AdminSchedulesPage() {
           emptyLabel="Chưa có lịch thi" filteredLabel="Không có lịch thi khớp bộ lọc" /> }} columns={[
           { title: 'STT', key: 'stt', width: 64, align: 'center', render: (_, __, index) => rowNumber(currentPage, 10, index) },
           { title: 'Lịch thi', dataIndex: 'title', render: (value, item) => <span className="cell-stack">
-            <strong>{value || `#${item.id}`}</strong><small>{examName(item.examId)}</small></span> },
+            <strong>{value || `#${item.id}`}{item.securityLevel === 1 && <Tag color="purple" style={{ marginLeft: 6 }}>{securityLabel(1)}</Tag>}</strong><small>{examName(item.examId)}</small></span> },
           { title: 'Phòng thi', dataIndex: 'roomId', width: 120, render: roomName },
           { title: timeHeader('Bắt đầu'), dataIndex: 'startTime', width: 170, render: (value, item) => formatScheduleTime(value, item.timeZoneStatus) },
           { title: timeHeader('Kết thúc'), dataIndex: 'endTime', width: 170, render: (value, item) => formatScheduleTime(value, item.timeZoneStatus) },
@@ -250,10 +269,22 @@ export default function AdminSchedulesPage() {
           extra="Lịch ở trạng thái Hoạt động mới được kiểm trùng phòng và trùng lịch học viên khi lưu.">
           <Select options={statusOptions} />
         </Form.Item>
+        {/* To-be T25 (Q25-1 a): mức bảo mật — chỉ đổi được khi lịch chưa có lượt thi */}
+        <Form.Item name="securityLevel" label="Mức bảo mật"
+          extra={formLevel === 1
+            ? 'Phòng máy: mỗi lượt chỉ làm trên thiết bị (trình duyệt) đã bắt đầu; chặn IP ngoài dải mạng của phòng (nếu đã khai báo).'
+            : 'Thường: chỉ ghi nhận nhật ký liêm chính, không chặn.'}>
+          <Select aria-label="Mức bảo mật" options={SECURITY_LEVELS.map((x) => ({ value: x.value, label: `${x.label} — ${x.description}` }))} />
+        </Form.Item>
+        {labNetworkWarning && <Alert type="warning" showIcon className="page-alert" data-testid="lab-network-warning" title={labNetworkWarning} />}
+        {formLevel === 1 && formRoomId && <Button style={{ marginBottom: 12 }} onClick={() => setNetworksRoom(roomOf(formRoomId) || { id: formRoomId })}>
+          Khai báo dải mạng của phòng</Button>}
         <Form.Item name="description" label="Mô tả"><Input.TextArea rows={2} maxLength={500} /></Form.Item>
       </Form>
     </Modal>
-    <Modal title={`Gán lớp cho lịch: ${selected?.title || selected?.id || ''}`} open={selectedId !== null} width={960}
+    <RoomNetworksModal open={Boolean(networksRoom)} roomId={networksRoom?.id} roomName={networksRoom?.name}
+      onClose={() => setNetworksRoom(null)} />
+    <Modal title={`Gán lớp cho lịch:${selected?.title || selected?.id || ''}`} open={selectedId !== null} width={960}
       onCancel={() => setSelectedId(null)} footer={<Button onClick={() => setSelectedId(null)}>Đóng</Button>} destroyOnHidden>
       {selected && <div className="detail-meta">
         <span>Bài thi: <strong>{examName(selected.examId)}</strong></span>

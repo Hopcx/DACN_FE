@@ -120,6 +120,14 @@ class Page {
     }
     throw new Error(`login rate limit persisted for ${expectedPath}`)
   }
+  // T25: bấm "Vào làm bài"; nếu hiện hộp thoại "Trước khi bắt đầu" thì xác nhận, chờ vào trang làm bài.
+  async startExam(name, label) {
+    await this.clickIn('.schedule-card', name, 'Vào làm bài')
+    await eventually(() => this.eval(`(() => {
+      if (location.pathname.startsWith('/student/attempts/')) return true
+      const ok = [...document.querySelectorAll('.ant-modal-wrap:not([style*="display: none"]) button')].find((b) => b.innerText.trim() === 'Tôi đã hiểu, bắt đầu' && !b.disabled)
+      if (ok) ok.click(); return false })()`), label)
+  }
   // Bấm nút trong phần tử đầu tiên (thẻ, dòng bảng) có chứa chữ đã cho.
   clickIn(containerSelector, containsText, buttonText) {
     return eventually(() => this.eval(`(() => {
@@ -190,8 +198,7 @@ try {
   await student.go('/student/schedules')
   await student.waitText(examName); await student.waitText('Còn 2 lượt làm bài')
   pass('Student', 'lịch thi dạng thẻ: tên bài, "Còn 2 lượt làm bài"')
-  await student.clickIn('.schedule-card', examName, 'Vào làm bài')
-  await eventually(() => student.eval(`location.pathname.startsWith('/student/attempts/')`), 'attempt route')
+  await student.startExam(examName, 'attempt route')
   await student.waitText('Thời gian còn lại')
   await student.eval(`document.querySelector('.attempt-options input[type=radio]').click()`)
   await student.click('Lưu đáp án', '.attempt-actions')
@@ -212,8 +219,7 @@ try {
 
   // Bài thi không cho xem kết quả (AllowViewResult=false)
   await student.go('/student/schedules')
-  await student.clickIn('.schedule-card', hiddenExamName, 'Vào làm bài')
-  await eventually(() => student.eval(`location.pathname.startsWith('/student/attempts/')`), 'hidden attempt route')
+  await student.startExam(hiddenExamName, 'hidden attempt route')
   await student.waitText('Thời gian còn lại')
   await student.eval(`document.querySelector('.attempt-options input[type=radio]').click()`)
   await student.click('Nộp bài', '.attempt-actions'); await student.click('Nộp bài', '.ant-modal')
@@ -227,8 +233,7 @@ try {
   // Hết giờ: bản nháp đã lưu được hệ thống tự chốt
   await student.go('/student/schedules')
   await student.waitText('Còn 1 lượt làm bài')
-  await student.clickIn('.schedule-card', examName, 'Vào làm bài')
-  await eventually(() => student.eval(`location.pathname.startsWith('/student/attempts/')`), 'second attempt route')
+  await student.startExam(examName, 'second attempt route')
   await student.waitText('Thời gian còn lại')
   await student.eval(`document.querySelector('.attempt-options input[type=radio]').click()`)
   await student.click('Lưu đáp án', '.attempt-actions'); await student.waitText('Bản nháp #1')
