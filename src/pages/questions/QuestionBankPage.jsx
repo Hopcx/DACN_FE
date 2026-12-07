@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Alert, Button, Checkbox, Col, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Switch, Table, Tag, Tooltip,
   Typography } from 'antd'
-import { BarChartOutlined, BulbOutlined, DeleteOutlined, DownloadOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined, FileExcelOutlined,
+import { BarChartOutlined, BulbOutlined, CommentOutlined, DeleteOutlined, DownloadOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined, FileExcelOutlined,
   PaperClipOutlined, PlusOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons'
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../../data/constants'
@@ -12,6 +12,8 @@ import StatusTag from '../../components/ui/StatusTag'
 import QuestionMediaPanel from './QuestionMediaPanel'
 import QuestionStatisticsModal from './QuestionStatisticsModal'
 import AnswerMisconceptionModal from './AnswerMisconceptionModal'   // To-be T24
+import OptionExplanationModal from './OptionExplanationModal'   // To-be T27
+import { OPTION_EXPLANATION_MAX } from '../../services/aiView'
 import { LoadError, TableEmpty } from '../../components/ui/PageState'
 import { getApiError, toLoadError } from '../../api/response'
 import { createQuestion, createTag, deleteQuestion, downloadQuestionTemplate, getChapters, getQuestionLevels, getQuestionsPage,
@@ -55,6 +57,7 @@ export default function QuestionBankPage() {
   const [importNotice, setImportNotice] = useState('')
   const [statsQuestion, setStatsQuestion] = useState(null)   // To-be T22: thống kê chất lượng câu
   const [misconceptionQuestion, setMisconceptionQuestion] = useState(null)   // To-be T24: hiểu sai theo phương án
+  const [explanationQuestion, setExplanationQuestion] = useState(null)   // To-be T27: lời giải từng phương án (+ nháp AI)
   const [exportErrors, setExportErrors] = useState([])
   const [exportNotice, setExportNotice] = useState('')   // To-be T18: số câu thuộc đoạn bị bỏ khi xuất Excel
   const [exporting, setExporting] = useState(false)
@@ -112,7 +115,9 @@ export default function QuestionBankPage() {
     form.resetFields()
     form.setFieldsValue(item ? {
       ...item, explanation: item.explanation ?? '', tagIds: item.tagIds ?? [], chapterId: item.chapterId ?? undefined,
-      answers: item.answers.map(({ content, isCorrect, matchContent }) => ({ content, isCorrect, matchContent: matchContent ?? undefined })),
+      // To-be T27: mang lời giải phương án qua form (PUT thay toàn bộ đáp án — thiếu là mất)
+      answers: item.answers.map(({ content, isCorrect, matchContent, explanation }) => ({ content, isCorrect, matchContent: matchContent ?? undefined,
+        explanation: explanation ?? '' })),
     } : { content: '', status: 1, explanation: '', tagIds: [], answers: defaultAnswers() })
     setOpen(true)
   }
@@ -148,7 +153,7 @@ export default function QuestionBankPage() {
     const isShort = values.questionTypeId === SHORT_ANSWER_TYPE
     const isItems = [MATCHING_TYPE, STATEMENTS_TYPE].includes(values.questionTypeId)
     const answers = (values.answers || []).map((x) => ({ content: x.content?.trim(), isCorrect: isShort || Boolean(x.isCorrect),
-      matchContent: x.matchContent?.trim() }))
+      matchContent: x.matchContent?.trim(), explanation: x.explanation }))
     const correct = answers.filter((x) => x.isCorrect).length
     // To-be T16: câu điền ngắn kiểm theo quy tắc riêng (1–10 đáp án chấp nhận, không trùng sau chuẩn hóa)
     const shortProblem = isShort ? shortAnswerProblem({ ...values, answers }) : null
@@ -320,13 +325,19 @@ export default function QuestionBankPage() {
               <Button size="small" icon={<BarChartOutlined />} onClick={() => setStatsQuestion(item)}>Thống kê</Button>
               {MISCONCEPTION_TYPES.includes(item.questionTypeId) && item.status !== 255 && <Tooltip title="Hiểu sai theo phương án">
                 <Button size="small" icon={<BulbOutlined />} aria-label={`Hiểu sai theo phương án câu ${item.id}`}
-                  onClick={() => setMisconceptionQuestion(item)} /></Tooltip>}</div>
+                  onClick={() => setMisconceptionQuestion(item)} /></Tooltip>}
+              {MISCONCEPTION_TYPES.includes(item.questionTypeId) && item.status !== 255 && <Tooltip title="Lời giải từng phương án (AI)">
+                <Button size="small" icon={<CommentOutlined />} aria-label={`Lời giải từng phương án câu ${item.id}`}
+                  onClick={() => setExplanationQuestion(item)} /></Tooltip>}</div>
             : <div className="page-actions">
               <Button size="small" icon={<EditOutlined />} onClick={() => showForm(item)}>Sửa</Button>
               <Button size="small" icon={<BarChartOutlined />} onClick={() => setStatsQuestion(item)}>Thống kê</Button>
               {MISCONCEPTION_TYPES.includes(item.questionTypeId) && item.status !== 255 && <Tooltip title="Hiểu sai theo phương án">
                 <Button size="small" icon={<BulbOutlined />} aria-label={`Hiểu sai theo phương án câu ${item.id}`}
                   onClick={() => setMisconceptionQuestion(item)} /></Tooltip>}
+              {MISCONCEPTION_TYPES.includes(item.questionTypeId) && item.status !== 255 && <Tooltip title="Lời giải từng phương án (AI)">
+                <Button size="small" icon={<CommentOutlined />} aria-label={`Lời giải từng phương án câu ${item.id}`}
+                  onClick={() => setExplanationQuestion(item)} /></Tooltip>}
               {item.status !== 255
                 ? <Popconfirm title="Ẩn câu hỏi này?" onConfirm={() => remove(item.id)}>
                   <Button size="small" danger icon={<EyeInvisibleOutlined />}>Ẩn</Button></Popconfirm>
@@ -511,13 +522,20 @@ export default function QuestionBankPage() {
           </> : <>
         <Typography.Title level={5}>Đáp án</Typography.Title>
         <Form.List name="answers">{(fields, { add, remove: removeAnswer }) => <>
-          {fields.map(({ key, name }) => <Space key={key} align="baseline" className="flex mb-2">
-            <Form.Item name={[name, 'content']} rules={[{ required: true, whitespace: true, message: 'Nhập nội dung đáp án' }]} className="grow mb-0">
-              <Input placeholder="Nội dung đáp án" maxLength={2000} />
+          {fields.map(({ key, name }) => <div key={key} className="answer-editor mb-2">
+            <Space align="baseline" className="flex">
+              <Form.Item name={[name, 'content']} rules={[{ required: true, whitespace: true, message: 'Nhập nội dung đáp án' }]} className="grow mb-0">
+                <Input placeholder="Nội dung đáp án" maxLength={2000} />
+              </Form.Item>
+              <Form.Item name={[name, 'isCorrect']} valuePropName="checked" className="mb-0"><Checkbox>Đúng</Checkbox></Form.Item>
+              <Button danger icon={<DeleteOutlined />} onClick={() => removeAnswer(name)}>Xóa</Button>
+            </Space>
+            {/* To-be T27: lời giải phương án (câu loại 1–3); học viên thấy khi là đáp án đúng hoặc phương án họ đã chọn */}
+            <Form.Item name={[name, 'explanation']} className="mb-0 answer-editor__explanation">
+              <Input.TextArea aria-label={`Lời giải phương án ${name + 1}`} placeholder="Vì sao phương án này đúng/sai (không bắt buộc)"
+                maxLength={OPTION_EXPLANATION_MAX} autoSize={{ minRows: 1, maxRows: 4 }} />
             </Form.Item>
-            <Form.Item name={[name, 'isCorrect']} valuePropName="checked" className="mb-0"><Checkbox>Đúng</Checkbox></Form.Item>
-            <Button danger icon={<DeleteOutlined />} onClick={() => removeAnswer(name)}>Xóa</Button>
-          </Space>)}
+          </div>)}
           <Button icon={<PlusOutlined />} onClick={() => add({ content: '', isCorrect: false })}>Thêm đáp án</Button>
         </>}</Form.List>
           </>}
@@ -526,5 +544,7 @@ export default function QuestionBankPage() {
     </Modal>
     <QuestionStatisticsModal question={statsQuestion} onClose={() => setStatsQuestion(null)} />
     <AnswerMisconceptionModal question={misconceptionQuestion} onClose={() => setMisconceptionQuestion(null)} />
+    {/* key theo câu (review R2): đổi/đóng câu → mount lại, bỏ trạng thái và kết quả về muộn của câu trước */}
+    <OptionExplanationModal key={explanationQuestion?.id ?? 'none'} question={explanationQuestion} onClose={() => setExplanationQuestion(null)} onSaved={() => load()} />
   </section>
 }

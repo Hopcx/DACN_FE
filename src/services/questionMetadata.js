@@ -4,6 +4,7 @@ import { MATCHING_TYPE } from './itemAnswerView.js'
 export const MAX_TAGS = 10
 export const EXPLANATION_MAX = 4000
 export const HIDDEN = 255
+const OPTION_TYPES = [1, 2, 3]   // To-be T27: loại câu có lời giải theo phương án
 
 const toId = (value) => (Number.isInteger(Number(value)) && Number(value) > 0 ? Number(value) : null)
 
@@ -28,7 +29,9 @@ export function questionBody(values, editing = null) {
     // To-be T17: ghép cặp gửi vế phải (matchContent) và isCorrect = true cho mọi cặp
     answers: (values.answers || []).map((x) => ({ content: (x.content ?? '').trim(),
       isCorrect: [SHORT_ANSWER_TYPE, MATCHING_TYPE].includes(Number(values.questionTypeId)) || Boolean(x.isCorrect),
-      ...(Number(values.questionTypeId) === MATCHING_TYPE ? { matchContent: (x.matchContent ?? '').trim() } : {}) })),
+      ...(Number(values.questionTypeId) === MATCHING_TYPE ? { matchContent: (x.matchContent ?? '').trim() } : {}),
+      // To-be T27: lời giải phương án chỉ cho loại 1–3 (rỗng → null)
+      ...(OPTION_TYPES.includes(Number(values.questionTypeId)) ? { explanation: (x.explanation ?? '').trim() || null } : {}) })),
     ...shortAnswerFields(values),
   }
 }

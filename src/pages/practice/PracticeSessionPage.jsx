@@ -24,6 +24,8 @@ import { createTimer, focusQuestion, formatPoints, setVisible, totalsAt, unsentM
 import { cbmLabel, CONFIDENCE_OPTIONS, confidenceLabel, reviewErrorMessage, toConfidences, withConfidence } from '../../services/reviewView'
 import { addToNotebook } from '../../services/reviewService'
 import MisconceptionHint from '../../components/question/MisconceptionHint'
+import OptionExplanation from '../../components/question/OptionExplanation'   // To-be T27
+import { explanationsFromCheck, explanationsFromOptions } from '../../services/aiView'
 import { hintsFromCheck, hintsFromOptions } from '../../services/misconceptionView'
 
 const LETTERS = 'ABCDEFGHIJ'
@@ -31,7 +33,8 @@ const AUTOSAVE_MS = 15000
 
 /** Đáp án của một câu sau khi biết kết quả (đã kiểm tra hoặc xem lại). */
 // T24: hints = { [optionId]: { name, description } } — hiểu sai của phương án sai đã chọn (BE chỉ gửi khi đã được xem đáp án)
-function RevealedOptions({ options, selected, correctIds, hints }) {
+// T27: explanations = { [optionId]: text } — lời giải của đáp án đúng + phương án đã chọn (BE lọc sẵn)
+function RevealedOptions({ options, selected, correctIds, hints, explanations }) {
   return options.map((option, i) => {
     const picked = selected.includes(option.id)
     const correct = correctIds.includes(option.id)
@@ -40,6 +43,7 @@ function RevealedOptions({ options, selected, correctIds, hints }) {
       {picked && <Tag color={correct ? 'green' : 'red'} className="ml-2">Câu trả lời của bạn</Tag>}
       {correct && <Tag color="green" className="ml-2">Đáp án đúng</Tag>}
       {picked && !correct && <MisconceptionHint hint={hints?.[option.id]} />}
+      <OptionExplanation text={explanations?.[option.id]} />
     </div>
   })
 }
@@ -410,7 +414,8 @@ export default function PracticeSessionPage() {
             : finished
             ? <>
               <RevealedOptions options={question.options} selected={question.selectedAnswerIds}
-                correctIds={question.options.filter((x) => x.isCorrect).map((x) => x.id)} hints={hintsFromOptions(question.options)} />
+                correctIds={question.options.filter((x) => x.isCorrect).map((x) => x.id)} hints={hintsFromOptions(question.options)}
+                explanations={explanationsFromOptions(question.options)} />
               {!question.selectedAnswerIds.length && <Typography.Text type="secondary">Bạn chưa trả lời câu này.</Typography.Text>}
               <Explanation text={question.explanation} />
             </>
@@ -427,7 +432,7 @@ export default function PracticeSessionPage() {
             : result
               ? <>
                 <RevealedOptions options={question.options} selected={result.selectedAnswerIds} correctIds={result.correctAnswerIds}
-                  hints={hintsFromCheck(result)} />
+                  hints={hintsFromCheck(result)} explanations={explanationsFromCheck(result)} />
                 <Explanation text={result.explanation} />
               </>
               : hasItems(question)
