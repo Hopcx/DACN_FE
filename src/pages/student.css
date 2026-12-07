@@ -176,3 +176,9 @@
 .answer-misconceptions__option { flex: 1; min-width: 0; }
 .answer-misconceptions__select { width: 300px; flex: none; }
 .answer-misconceptions__quick { width: 100%; }
+.attempt-notice { padding-left: 18px; margin: 0; display: grid; gap: 8px; color: #334155; }
+.integrity-summary { margin: 16px 0; display: grid; gap: 8px; }
+.integrity-summary__numbers { margin: 0 !important; }
+.integrity-timeline { margin-top: 12px; }
+.integrity-timeline__time { color: #64748b; margin-left: 6px; }
+.integrity-timeline__meta { color: #64748b; font-size: 12px; }
