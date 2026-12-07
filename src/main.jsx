@@ -24,9 +24,9 @@ createRoot(document.getElementById('root')).render(
       theme={{
         algorithm: theme.defaultAlgorithm,
         token: {
-          colorPrimary: '#26a69a',
-          colorInfo: '#26a69a',
-          colorLink: '#26a69a',
+          colorPrimary: '#00796b',   // To-be T26: đậm hơn #26a69a để chữ trắng/chữ màu đạt tương phản 4.5:1 (WCAG 2.2 AA)
+          colorInfo: '#00796b',
+          colorLink: '#00796b',
           colorTextBase: '#16263a',
           colorBgLayout: '#f3f6fa',
           borderRadius: 10,

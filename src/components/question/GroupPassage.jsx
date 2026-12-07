@@ -11,6 +11,6 @@ export default function GroupPassage({ group, range, onMediaError }) {
       {range && <Typography.Text type="secondary" className="group-passage__range">{rangeLabel(range)} dùng chung đoạn này</Typography.Text>}
     </div>
     <Typography.Paragraph className="group-passage__content">{group.content}</Typography.Paragraph>
-    <QuestionMediaView media={group.media} onMediaError={onMediaError} />
+    <QuestionMediaView media={group.media} onMediaError={onMediaError} owner="đoạn dùng chung" />
   </section>
 }

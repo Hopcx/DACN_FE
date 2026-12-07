@@ -8,8 +8,11 @@ export async function uploadMedia(file) {
   return readPayload(await axiosClient.post('/media', data, { headers: { 'Content-Type': undefined } }))
 }
 export const getQuestionMedia = async (questionId) => readPayload(await axiosClient.get(`/questions/${questionId}/media`))
-export const attachQuestionMedia = async (questionId, mediaId) =>
-  readPayload(await axiosClient.post(`/questions/${questionId}/media`, { mediaId }))
+export const attachQuestionMedia = async (questionId, mediaId, altText) =>
+  readPayload(await axiosClient.post(`/questions/${questionId}/media`, { mediaId, altText }))
+// To-be T26 (Q26-9 a): sửa mô tả ảnh (được cả khi câu đã khóa)
+export const updateQuestionMediaAlt = async (questionId, mediaId, altText) =>
+  readPayload(await axiosClient.put(`/questions/${questionId}/media/${mediaId}`, { altText }))
 export const detachQuestionMedia = async (questionId, mediaId) =>
   readPayload(await axiosClient.delete(`/questions/${questionId}/media/${mediaId}`))
 // Gốc API để ghép URL media khi API khác origin (xem resolveMediaUrl)

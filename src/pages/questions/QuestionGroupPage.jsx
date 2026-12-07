@@ -8,7 +8,7 @@ import StatusTag from '../../components/ui/StatusTag'
 import QuestionMediaPanel from './QuestionMediaPanel'
 import { getApiError } from '../../api/response'
 import { getQuestions, getQuestionSubjects } from '../../services/questionService'
-import { attachGroupMedia, createQuestionGroup, deleteQuestionGroup, detachGroupMedia, getQuestionGroup, getQuestionGroups,
+import { attachGroupMedia, createQuestionGroup, deleteQuestionGroup, detachGroupMedia, getQuestionGroup, getQuestionGroups, updateGroupMediaAlt,
   setQuestionGroupStatus, updateQuestionGroup } from '../../services/questionGroupService'
 import { groupFormProblem, MAX_CONTENT, MAX_GROUP_QUESTIONS, MAX_TITLE, MIN_GROUP_QUESTIONS, moveItem } from '../../services/questionGroupView'
 
@@ -92,7 +92,8 @@ export default function QuestionGroupPage() {
   // Media của đoạn: dùng lại panel media câu hỏi (cùng giới hạn T14)
   const mediaSource = useMemo(() => editing && {
     load: async () => { const g = await getQuestionGroup(editing.id); return { locked: g.locked, items: g.media } },
-    attach: async (mediaId) => { const g = await attachGroupMedia(editing.id, mediaId); return { locked: g.locked, items: g.media } },
+    attach: async (mediaId, altText) => { const g = await attachGroupMedia(editing.id, mediaId, altText); return { locked: g.locked, items: g.media } },
+    updateAlt: async (mediaId, altText) => { const g = await updateGroupMediaAlt(editing.id, mediaId, altText); return { locked: g.locked, items: g.media } },   // To-be T26
     detach: async (mediaId) => { const g = await detachGroupMedia(editing.id, mediaId); return { locked: g.locked, items: g.media } },
     lockedText: 'Đoạn có câu đã nằm trong đề thi hoặc đã có bài làm nên không thêm/gỡ ảnh, âm thanh được (chỉ xem).',
     detachTitle: 'Gỡ media khỏi đoạn?',
@@ -114,7 +115,8 @@ export default function QuestionGroupPage() {
         { title: 'Tiêu đề', dataIndex: 'title', render: (value, item) => <Space direction="vertical" size={0}>
           <strong>{value}</strong><small className="muted">{item.subjectName}</small></Space> },
         { title: 'Số câu', dataIndex: 'questionCount', width: 90 },
-        { title: 'Media', dataIndex: 'mediaCount', width: 80 },
+        { title: 'Media', dataIndex: 'mediaCount', width: 110,
+          render: (value, row) => <>{value}{row.missingAltCount > 0 && <Tag color="red" className="ml-2">Thiếu mô tả</Tag>}</> },   // To-be T26
         { title: 'Trạng thái', dataIndex: 'status', width: 170, render: (value, item) => <Space>
           <StatusTag tone={value === 1 ? 'success' : 'default'}>{value === 1 ? 'Đang dùng' : 'Đã ẩn'}</StatusTag>
           {item.locked && <Tag>Đã vào đề</Tag>}</Space> },

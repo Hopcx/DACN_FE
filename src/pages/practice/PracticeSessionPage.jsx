@@ -8,6 +8,7 @@ import { checkPracticeQuestion, finishPractice, getPractice, getPracticeReview, 
 import { KIND_LABELS, MODE_LABELS, paletteState, practiceErrorMessage, remainingSeconds, toCheckedMap, toDraft,
   toPayload } from '../../services/practiceView'
 import { formatClock } from '../../utils/duration'
+import { extraTimeLabel, milestoneMessage, nextMilestone } from '../../services/timerAnnounce'
 import useReviewFlags from '../../hooks/useReviewFlags'
 import { keptAfterToggle, visibleQuestions } from '../../services/reviewFlags'
 import QuestionMediaView from '../../components/media/QuestionMediaView'
@@ -146,7 +147,16 @@ export default function PracticeSessionPage() {
     return () => window.clearTimeout(timer)
   }, [dirty, choices, session?.state])
 
-  const go = async (index) => { if (dirty) await saveRef.current?.(); setCurrent(index) }
+  // To-be T26: chuyển câu → tiêu điểm về tiêu đề câu
+  const headingRef = useRef(null)
+  const movedRef = useRef(false)
+  const go = async (index) => { if (dirty) await saveRef.current?.(); movedRef.current = true; setCurrent(index) }
+  useEffect(() => {
+    if (!movedRef.current) return
+    movedRef.current = false
+    headingRef.current?.focus()
+  }, [current])
+  const skipToQuestion = (event) => { event.preventDefault(); headingRef.current?.focus() }
 
   const check = async (question) => {
     if (busy) return
@@ -225,6 +235,16 @@ export default function PracticeSessionPage() {
   const isMockOpen = session?.kind === 'mock' && session?.state === 'inProgress'
   const remaining = isMockOpen && clock ? remainingSeconds(session.deadlineUtc, clock.serverNow, Math.max(0, tick - clock.at)) : null
   const timeUp = remaining === 0
+  // To-be T26 (WCAG 2.2): nhắc giờ ở mốc 10/5/1 phút; hết giờ → role=alert
+  const announcedRef = useRef(new Set())
+  const [announcement, setAnnouncement] = useState('')
+  useEffect(() => {
+    if (remaining == null || remaining === 0) return
+    const { milestone, announced } = nextMilestone(remaining, announcedRef.current)
+    if (milestone) { announcedRef.current = announced; setAnnouncement(milestoneMessage(milestone)) }
+  }, [remaining])
+  // Review T26 #6: sang phiên khác (cùng component) → nhắc giờ lại từ đầu
+  useEffect(() => { announcedRef.current = new Set(); setAnnouncement('') }, [id])
   useEffect(() => {
     if (!isMockOpen) return undefined
     const timer = window.setInterval(() => setTick(performance.now()), 1000)
@@ -291,6 +311,9 @@ export default function PracticeSessionPage() {
   }, [])
 
   return <section className="page-body attempt-page">
+    {session?.state === 'inProgress' && <a href="#attempt-question" className="skip-link" onClick={skipToQuestion}>Bỏ qua tới câu hỏi</a>}
+    <div className="sr-only" role="status" aria-live="polite" data-testid="practice-announce">{announcement}</div>
+    <div className="sr-only" role="alert" data-testid="practice-timeup">{timeUp ? 'Đã hết thời gian làm bài. Bài được nộp theo đáp án đã lưu.' : ''}</div>
     <div className="attempt-topbar">
       <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate(isReview ? '/student/review' : '/student/practice')}>{isReview ? 'Ôn tập' : 'Luyện tập'}</Button>
       <Button icon={<ReloadOutlined />} onClick={load} disabled={busy}>Tải lại từ máy chủ</Button>
@@ -309,8 +332,9 @@ export default function PracticeSessionPage() {
           <div>
             <div className="attempt-clock__label"><ClockCircleOutlined /> Thời gian còn lại (đồng bộ theo máy chủ)</div>
             <div className="attempt-clock__sub">Hết giờ bài tự nộp theo đáp án đã lưu.</div>
+            {session.extraTimePercent > 0 && <div className="attempt-clock__sub" data-testid="practice-extra"><Tag color="blue">{extraTimeLabel(session.extraTimePercent)}</Tag></div>}
           </div>
-          <div className="attempt-clock__value" aria-label="Thời gian còn lại">{formatClock(remaining)}</div>
+          <div className="attempt-clock__value" role="timer" aria-live="off" aria-label="Thời gian còn lại">{formatClock(remaining)}</div>
         </div>}
         <div className="attempt-head__stats">
           {finished
@@ -338,26 +362,26 @@ export default function PracticeSessionPage() {
             <Switch size="small" checked={onlyFlagged} aria-label="Chỉ câu đã đánh dấu"
               onChange={(value) => { setOnlyFlagged(value); setKept(new Set()); setCurrent(0) }} /> Chỉ câu đã đánh dấu ({flags.size})
           </label>}
-          <div className="attempt-palette__grid">{items.map(({ question: item, number: no }, i) => {
+          <nav className="attempt-palette__grid" aria-label="Chọn câu hỏi">{items.map(({ question: item, number: no }, i) => {
             const state = finished
               ? (reviewMap[item.id]?.isCorrect ? 'right' : (item.selectedAnswerIds?.length || item.text?.trim() || item.items?.length) ? 'wrong' : 'empty')
               : paletteState(item.id, choices, checkedMap)
             const classes = ['palette-item', state === 'answered' && 'is-pending', state === 'right' && 'is-right',
               state === 'wrong' && 'is-wrong', i === index && 'is-current', flags.has(item.id) && 'is-flagged']
-            return <button type="button" key={item.id} className={classes.filter(Boolean).join(' ')}
-              aria-label={`Câu ${no}`} onClick={() => go(i)}>{no}</button>
-          })}</div>
+            return <button type="button" key={item.id} className={classes.filter(Boolean).join(' ')} aria-current={i === index ? 'step' : undefined}
+              aria-label={`Câu ${no}${state === 'empty' ? ', chưa trả lời' : state === 'right' ? ', đúng' : state === 'wrong' ? ', sai' : ', đã trả lời'}${flags.has(item.id) ? ', đã đánh dấu' : ''}`} onClick={() => go(i)}>{no}</button>
+          })}</nav>
           {finished && onlyFlagged && items.length === 0 && <Typography.Text type="secondary">Chưa đánh dấu câu nào.</Typography.Text>}
           {!finished && <div className="attempt-palette__summary">Đã trả lời {answered}/{allItems.length} câu</div>}
         </aside>
 
-        {question && <Card className={`attempt-question ${finished || result ? 'review-question' : ''}`}
+        {question && <Card className={`attempt-question ${finished || result ? 'review-question' : ''}`} id="attempt-question"
           extra={<Space size={0} wrap>
             {finished && <Button type="text" icon={<BookOutlined />} disabled={busy || noted.has(question.id)}
               onClick={() => note(question.id)}>{noted.has(question.id) ? 'Đã thêm vào sổ' : 'Thêm vào sổ'}</Button>}
-            <Button type="text" icon={flags.has(question.id) ? <FlagFilled className="legend-flag" /> : <FlagOutlined />}
+            <Button type="text" className="attempt-flag-btn" aria-pressed={flags.has(question.id)} icon={flags.has(question.id) ? <FlagFilled className="legend-flag" /> : <FlagOutlined />}
               onClick={() => flagToggle(question.id)}>{flags.has(question.id) ? 'Bỏ đánh dấu' : 'Đánh dấu'}</Button></Space>}
-          title={<span>Câu <strong className="attempt-question__no">{number}/{allItems.length}</strong>
+          title={<h3 className="attempt-question__heading" ref={headingRef} tabIndex={-1} id={`question-${question.id}`}>Câu <strong className="attempt-question__no">{number}/{allItems.length}</strong>
             {question.questionTypeId === 3 && <Tag className="ml-2" color="blue">Chọn nhiều đáp án</Tag>}
             {isShortAnswer(question) && <Tag className="ml-2" color="purple">Điền ngắn</Tag>}
             {isMatching(question) && <Tag className="ml-2" color="geekblue">Ghép cặp</Tag>}
@@ -366,12 +390,13 @@ export default function PracticeSessionPage() {
             {(result || finished) && <ReviewScore isCorrect={(result || reviewMap[question.id])?.isCorrect}
               scoreFraction={(result || reviewMap[question.id])?.scoreFraction} timeMs={finished ? reviewMap[question.id]?.timeMs : null} />}
             {cbm && (finished ? question.confidence : result && confidences[question.id]) &&
-              <Tag className="ml-2">{confidenceLabel(finished ? question.confidence : confidences[question.id])}</Tag>}</span>}>
+              <Tag className="ml-2">{confidenceLabel(finished ? question.confidence : confidences[question.id])}</Tag>}</h3>}>
           {/* To-be T18: đoạn dùng chung phía trên câu con */}
           <GroupPassage group={groupOf(finished ? review?.groups : session?.groups, question)} range={groupRange(allItems, question.groupId)}
             onMediaError={retryMedia} />
-          <Typography.Paragraph className="attempt-question__content">{question.content}</Typography.Paragraph>
+          <Typography.Paragraph className="attempt-question__content" id={`question-content-${question.id}`}>{question.content}</Typography.Paragraph>
           <QuestionMediaView media={question.media} onMediaError={retryMedia} />
+          <div role="group" aria-labelledby={`question-${question.id} question-content-${question.id}`}>
           {finished && isShortAnswer(question)
             ? <>
               <ShortAnswerReview text={question.text} isCorrect={question.isCorrect} acceptedAnswers={question.acceptedAnswers} />
@@ -418,6 +443,7 @@ export default function PracticeSessionPage() {
                   <Space orientation="vertical">{question.options.map((option, i) =>
                     <Radio key={option.id} value={option.id}>{LETTERS[i] || i + 1}. {option.content}</Radio>)}</Space>
                 </Radio.Group>}
+          </div>
           {/* To-be T23 (Q23-8): độ chắc chắn của câu (phiên CBM) */}
           {cbm && !finished && !result && <div className="cbm-picker">
             <Typography.Text strong>Độ chắc chắn:</Typography.Text>

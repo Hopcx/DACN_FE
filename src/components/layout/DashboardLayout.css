@@ -54,15 +54,15 @@
   position: sticky; top: 0; z-index: 10; height: 62px; background: #fff; border-bottom: 1px solid #e3e8ee;
   display: flex; align-items: center; gap: 28px; padding: 0 clamp(16px, 4vw, 48px);
 }
-.student-topbar__brand { font-size: 24px; font-weight: 800; color: #26a69a; text-decoration: none; }
+.student-topbar__brand { font-size: 24px; font-weight: 800; color: #00796b; text-decoration: none; }
 .student-topbar__brand:hover { text-decoration: none; }
 .student-topbar__nav { display: flex; gap: 6px; flex: 1; justify-content: center; }
 .student-topbar__link {
   display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 8px; color: #334155;
   font-weight: 600; text-transform: uppercase; font-size: 13px; letter-spacing: .4px; text-decoration: none;
 }
-.student-topbar__link:hover { background: #f1f8f7; color: #1b8a7f; text-decoration: none; }
-.student-topbar__link.is-active { color: #1b8a7f; background: #e8f5f3; }
+.student-topbar__link:hover { background: #f1f8f7; color: #0b6158; text-decoration: none; }
+.student-topbar__link.is-active { color: #0b6158; background: #e8f5f3; }
 
 @media (max-width: 820px) {
   .dashboard-sidebar { width: 68px; }

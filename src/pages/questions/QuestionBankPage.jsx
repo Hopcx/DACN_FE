@@ -291,7 +291,8 @@ export default function QuestionBankPage() {
             // To-be T14: đánh dấu câu có media
             // To-be T18: câu thuộc đoạn dùng chung có nhãn tên đoạn
             render: (value, item) => <>{item.groupId && <Tag color="blue" className="question-group-tag">Đoạn: {item.groupTitle}</Tag>}{item.mediaCount > 0 ? <span><Tooltip title={`${item.mediaCount} ảnh/âm thanh`}>
-              <PaperClipOutlined aria-label={`${item.mediaCount} media`} className="question-media__mark" /></Tooltip> {value}</span> : value}</> },
+              <PaperClipOutlined aria-label={`${item.mediaCount} media`} className="question-media__mark" /></Tooltip> {value}</span> : value}
+              {item.missingAltCount > 0 && <Tag color="red" className="ml-2" data-testid="question-missing-alt">Ảnh thiếu mô tả</Tag>}</> },   /* To-be T26 */
           { title: 'Môn học', dataIndex: 'subjectId', width: 160, render: (id) => label(subjects, id) },
           { title: 'Chương', dataIndex: 'chapterId', width: 160, ellipsis: { showTitle: true },
             render: (id) => (id == null ? '—' : chapterName(id) ?? `#${id}`) },
