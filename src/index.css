@@ -113,7 +113,7 @@ a:hover {
 /* ---- Shared page building blocks ---- */
 .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .page-header__title { margin: 0; font-size: 24px; font-weight: 700; color: #0f2a44; line-height: 1.3; }
-.page-header__desc { margin: 4px 0 0; color: #64748b; font-size: 14px; }
+.page-header__desc { margin: 4px 0 0; color: #475569; font-size: 14px; }
 .page-header__extra { display: flex; gap: 8px; flex-wrap: wrap; }
 .page-loading { min-height: 240px; display: grid; place-content: center; justify-items: center; gap: 10px; color: #64748b; }
 .page-loading--full { min-height: 100vh; }
@@ -221,3 +221,11 @@ a:hover {
 .item-quality__flags { display: flex; flex-wrap: wrap; gap: 4px; }
 .item-quality__distractors { margin: 0; }
 .item-quality__summary { margin-bottom: 8px !important; }
+
+/* To-be T26 (WCAG 2.2 AA 1.4.3): chữ thẻ antd màu nhạt (xanh lá #389e0d, cyan, cam, vàng, lime ≈ 3.4:1 trên nền nhạt) → đậm hơn.
+   Chỉ biến thể nền nhạt (outlined/filled); biến thể solid giữ chữ trắng. */
+.ant-tag.ant-tag-green:not(.ant-tag-solid), .ant-tag.ant-tag-success:not(.ant-tag-solid) { color: #135200 !important; }
+.ant-tag.ant-tag-cyan:not(.ant-tag-solid) { color: #00474f !important; }
+.ant-tag.ant-tag-orange:not(.ant-tag-solid), .ant-tag.ant-tag-warning:not(.ant-tag-solid) { color: #873800 !important; }
+.ant-tag.ant-tag-gold:not(.ant-tag-solid) { color: #874d00 !important; }
+.ant-tag.ant-tag-lime:not(.ant-tag-solid) { color: #3f6600 !important; }

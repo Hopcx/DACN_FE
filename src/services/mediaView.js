@@ -43,6 +43,25 @@ const ERRORS = {
   MEDIA_ALREADY_ATTACHED: 'Media này đã gắn vào câu hỏi.',
   QUESTION_LOCKED: 'Câu hỏi đã nằm trong đề thi hoặc đã có bài làm nên không đổi media được.',
   MEDIA_NOT_FOUND: 'Không tìm thấy media.',
+  MEDIA_ALT_REQUIRED: 'Ảnh cần có mô tả (để người dùng trình đọc màn hình hiểu nội dung ảnh).',
+  MEDIA_ALT_TOO_LONG: `Mô tả ảnh tối đa 250 ký tự.`,
+  MEDIA_NOT_ATTACHED: 'Media không còn gắn với câu hỏi.',
+}
+
+// To-be T26 (Q26-9 a): mô tả ảnh — bắt buộc cho ảnh (1–250 ký tự), âm thanh không bắt buộc (hiện dưới dạng mô tả nội dung)
+export const MAX_ALT_LENGTH = 250
+/** Trả câu lỗi tiếng Việt hoặc null; giống kiểm phía server (trim, ≤ 250, ảnh bắt buộc). */
+export function altTextError(kind, text) {
+  const value = String(text ?? '').trim()
+  if (value.length > MAX_ALT_LENGTH) return ERRORS.MEDIA_ALT_TOO_LONG
+  if (!value && kind === 'image') return ERRORS.MEDIA_ALT_REQUIRED
+  return null
+}
+/** Văn bản thay thế khi hiển thị: mô tả của giáo viên, nếu chưa có thì nhãn chung như trước. */
+export function mediaLabel(media, index, owner = 'câu hỏi') {
+  const alt = String(media?.alt ?? media?.altText ?? '').trim()
+  if (media?.kind === 'image') return alt || `Hình ${index + 1} của ${owner}`
+  return `Âm thanh ${index + 1} của ${owner}`
 }
 export function mediaErrorMessage(failure, fallback) {
   const status = failure?.response?.status

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { Alert, Button, Form, Input, Popconfirm, Table, Tabs } from 'antd'
+import { Alert, Button, Form, Input, Popconfirm, Select, Table, Tabs } from 'antd'
 import { CheckOutlined, CloseOutlined, DeleteOutlined, FileExcelOutlined, ReloadOutlined, SearchOutlined, TeamOutlined, UserAddOutlined } from '@ant-design/icons'
 import PageHeader from '../../components/ui/PageHeader'
 import PageCard from '../../components/ui/PageCard'
@@ -14,10 +14,17 @@ import { LoadError, TableEmpty } from '../../components/ui/PageState'
 import { formatScheduleTime } from '../../services/scheduleTime'
 import { getApiError, toLoadError } from '../../api/response'
 import { showTotalLabel, statusView } from '../../services/listView'
-import { addTeacherClassMember, approveTeacherClassMember, getTeacherClasses,
+import { addTeacherClassMember, approveTeacherClassMember, getClassAccommodations, getTeacherClasses, setClassAccommodation,
   getTeacherClassMembers, getTeacherClassResults, getTeacherClassSchedules, lookupTeacherStudent, removeTeacherClassMember, downloadClassReport } from '../../services/classService'
 import { rankingErrorMessage } from '../../services/classRanking'
 
+// To-be T26: mã lỗi API gia hạn thời gian → câu tiếng Việt
+const ACCOMMODATION_ERRORS = {
+  ACCOMMODATION_SET_BY_OTHER: 'Mức gia hạn này do giáo viên khác đặt; chỉ người đó hoặc quản trị viên đổi được.',
+  INVALID_EXTRA_TIME: 'Mức gia hạn chỉ được là 0, 25, 50 hoặc 100 %.',
+  STUDENT_NOT_IN_CLASS: 'Học viên chưa được duyệt vào lớp.',
+  CONCURRENCY_CONFLICT: 'Có người vừa cập nhật cùng lúc, vui lòng thử lại.',
+}
 const stt = { title: 'STT', key: 'stt', width: 56, align: 'center', render: (_, __, index) => index + 1 }
 const attemptState = {
   inProgress: <StatusTag tone="info">Đang làm</StatusTag>, submitted: <StatusTag tone="success">Đã nộp</StatusTag>,
@@ -30,6 +37,12 @@ export default function TeacherClassesPage() {
   const [classes, setClasses] = useState([])
   const [selected, setSelected] = useState(null)
   const [members, setMembers] = useState([])
+  // To-be T26: gia hạn thời gian theo học viên (userId → %); null = không tải được (ẩn cột chọn)
+  const [extra, setExtra] = useState(null)
+  const [extraLevels, setExtraLevels] = useState([0, 25, 50, 100])
+  const [extraSaving, setExtraSaving] = useState(null)
+  // Review T26 #2: mức khác 0 do giáo viên khác đặt → chỉ người đó hoặc admin đổi được
+  const [extraLocked, setExtraLocked] = useState(() => new Set())
   const [lookup, setLookup] = useState(null)
   const [schedules, setSchedules] = useState([])
   const [results, setResults] = useState([])
@@ -62,12 +75,13 @@ export default function TeacherClassesPage() {
   async function choose(item) {
     // Bấm lớp khác nhanh: chỉ phản hồi của lần chọn cuối được ghi
     const requestId = ++detailRequestRef.current
-    setSelected(item); setMembers([]); setSchedules([]); setResults([]); setLookup(null); setDetailError(''); setExportMessage(''); setExporting(false); setDetailLoading(true)
+    setSelected(item); setMembers([]); setExtra(null); setSchedules([]); setResults([]); setLookup(null); setDetailError(''); setExportMessage(''); setExporting(false); setDetailLoading(true)
     try {
       const [memberRows, scheduleRows, resultRows] = await Promise.all([
         getTeacherClassMembers(item.id), getTeacherClassSchedules(item.id), getTeacherClassResults(item.id)])
       if (requestId !== detailRequestRef.current) return
       setMembers(memberRows); setSchedules(scheduleRows); setResults(resultRows)
+      void loadExtra(item.id, requestId)
     } catch (failure) {
       if (requestId === detailRequestRef.current) setDetailError(getApiError(failure))
     } finally {
@@ -83,11 +97,32 @@ export default function TeacherClassesPage() {
     try {
       await operation()
       const memberRows = await getTeacherClassMembers(classId)
-      if (requestId === detailRequestRef.current) { setMembers(memberRows); setLookup(null); form.resetFields() }
+      if (requestId === detailRequestRef.current) { setMembers(memberRows); setLookup(null); form.resetFields(); void loadExtra(classId, requestId) }
       setClasses(await getTeacherClasses())
     } catch (failure) {
       if (requestId === detailRequestRef.current) setDetailError(getApiError(failure))
     } finally { setBusy(false) }
+  }
+
+  async function loadExtra(classId, requestId) {
+    try {
+      const data = await getClassAccommodations(classId)
+      if (requestId !== detailRequestRef.current) return
+      setExtra(Object.fromEntries((data.items || []).map((x) => [x.userId, x.extraTimePercent])))
+      setExtraLocked(new Set((data.items || []).filter((x) => x.editable === false).map((x) => x.userId)))
+      if (Array.isArray(data.levels) && data.levels.length) setExtraLevels(data.levels)
+    } catch { if (requestId === detailRequestRef.current) setExtra(null) }
+  }
+
+  async function changeExtra(member, percent) {
+    const requestId = detailRequestRef.current
+    setExtraSaving(member.userId); setDetailError('')
+    try {
+      const saved = await setClassAccommodation(selected.id, member.userId, percent)
+      if (requestId === detailRequestRef.current) setExtra((old) => ({ ...old, [member.userId]: saved.extraTimePercent }))
+    } catch (failure) {
+      if (requestId === detailRequestRef.current) setDetailError(ACCOMMODATION_ERRORS[failure?.response?.data?.message] || getApiError(failure))
+    } finally { setExtraSaving(null) }
   }
 
   async function findStudent() {
@@ -166,13 +201,20 @@ export default function TeacherClassesPage() {
             <Button type="primary" icon={<UserAddOutlined />} disabled={selected.status !== 1} loading={busy}
               onClick={() => write(() => addTeacherClassMember(selected.id, lookup.email))}>Thêm vào lớp</Button>
           </div>}
-          <Table rowKey="id" size="small" dataSource={members} loading={busy || detailLoading} className="mt-4" scroll={{ x: 560 }}
+          <Table rowKey="id" size="small" dataSource={members} loading={busy || detailLoading} className="mt-4" scroll={{ x: 730 }}
             locale={{ emptyText: 'Chưa có thành viên' }} columns={[
               stt,
               { title: 'Học viên', dataIndex: 'fullName', render: (value, member) => <span className="cell-stack">
                 <strong>{value}</strong><small>{member.email}</small></span> },
               { title: 'Trạng thái', dataIndex: 'status', width: 120, render: (status) => status === 1
                 ? <StatusTag tone="success">Đã duyệt</StatusTag> : <StatusTag tone="warning">Chờ duyệt</StatusTag> },
+              { title: 'Gia hạn thời gian', key: 'extra', width: 170, render: (_, member) => member.status !== 1 || extra == null
+                ? <span className="text-slate-400">—</span>
+                : <Select size="small" style={{ width: 130 }} data-testid="accommodation-select" aria-label={`Gia hạn thời gian cho ${member.fullName}`}
+                    value={extra[member.userId] ?? 0} loading={extraSaving === member.userId} disabled={busy || extraSaving != null || extraLocked.has(member.userId)}
+                    title={extraLocked.has(member.userId) ? 'Mức này do giáo viên khác đặt; chỉ người đó hoặc quản trị viên đổi được.' : undefined}
+                    onChange={(value) => changeExtra(member, value)}
+                    options={extraLevels.map((x) => ({ value: x, label: x === 0 ? 'Không' : `+${x}%` }))} /> },
               { title: 'Thao tác', key: 'actions', width: 180, render: (_, member) => <div className="page-actions">
                 {member.status === 2 && <Button size="small" type="primary" icon={<CheckOutlined />} disabled={busy}
                   onClick={() => write(() => approveTeacherClassMember(selected.id, member.id))}>Duyệt</Button>}

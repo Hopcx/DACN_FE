@@ -52,7 +52,11 @@ export default function IntegrityTab({ classId }) {
         { title: 'Lịch thi', dataIndex: 'scheduleId', width: 180,
           render: (value) => data?.schedules.find((s) => s.id === value)?.title || `#${value}` },
         { title: 'Bắt đầu', dataIndex: 'startedAt', width: 150, render: (value) => formatVnMoment(value) },
-        { title: 'Trạng thái', dataIndex: 'state', width: 100, render: (value) => <StatusTag tone={stateTone[value]}>{stateLabel[value] || value}</StatusTag> },
+        { title: 'Trạng thái', dataIndex: 'state', width: 130, render: (value, row) => <Space size={4} wrap>
+          <StatusTag tone={stateTone[value]}>{stateLabel[value] || value}</StatusTag>
+          {/* To-be T26: gia hạn theo hồ sơ / giờ đã cộng */}
+          {(row.extraTimePercent > 0 || row.extraMinutesGranted > 0) && <Tag color="blue" data-testid="integrity-extra">
+            {[row.extraTimePercent > 0 && `+${row.extraTimePercent}%`, row.extraMinutesGranted > 0 && `+${row.extraMinutesGranted} phút`].filter(Boolean).join(' ')}</Tag>}</Space> },
         { title: 'Rời tab', dataIndex: 'visibilityCount', width: 80, align: 'right' },
         { title: 'Cần xem', key: 'flags', render: (_, row) => row.needsReview || row.voidRequested
           ? <Space size={4} wrap>{row.integrityFlags.map((f) => <Tag key={f} color="orange">{flagLabel(f)}</Tag>)}

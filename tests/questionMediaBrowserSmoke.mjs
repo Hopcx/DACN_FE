@@ -138,14 +138,22 @@ try {
   await page.go('/admin/questions')
   await page.clickInRow(questionText, 'Sửa')
   await page.waitText('Hình ảnh / Âm thanh (0/5)', 'media panel', '.ant-modal')
+  // To-be T26: ảnh bắt buộc có mô tả — chưa nhập thì báo lỗi, không tải lên
+  await setFile(page, '.question-media input[type=file]', pngPath)
+  await page.waitText('Ảnh cần có mô tả', 'alt required', '.ant-modal')
+  await page.waitText('Hình ảnh / Âm thanh (0/5)', 'not uploaded without alt', '.ant-modal')
+  await page.fill('[data-testid="media-alt-input"]', 'QA mo ta anh')
   await setFile(page, '.question-media input[type=file]', pngPath)
   await page.waitText('Hình ảnh / Âm thanh (1/5)', 'uploaded + attached', '.ant-modal')
   await eventually(() => page.eval(`(() => { const img = document.querySelector('.question-media img'); return !!img && img.complete && img.naturalWidth > 0
-    && img.getAttribute('src').startsWith('/web/media/') && img.getAttribute('src').includes('?t=') })()`), 'image rendered via signed URL')
+    && img.getAttribute('src').startsWith('/web/media/') && img.getAttribute('src').includes('?t=') && img.getAttribute('alt') === 'QA mo ta anh' })()`), 'image rendered via signed URL with alt')
+  await page.eval(`[...document.querySelectorAll('.ant-alert-error .ant-alert-close-icon')].forEach((x) => x.click()); true`)
+  await eventually(() => page.eval(`!document.querySelector('.ant-modal .ant-alert-error')`), 'alt error cleared', 20).catch(() => {})
   await page.noErrorAlert('media upload')
   await page.shot('t14-question-media')
   pass('tải ảnh PNG → gắn vào câu → hiển thị qua URL ký tạm (/web/media/{id}?t=…)')
 
+  await page.fill('[data-testid="media-alt-input"]', 'QA mo ta anh gia')
   await setFile(page, '.question-media input[type=file]', fakePath)
   await page.waitText('không nhận SVG', 'server rejects fake png', '.ant-modal')
   await page.waitText('Hình ảnh / Âm thanh (1/5)', 'still 1 media', '.ant-modal')

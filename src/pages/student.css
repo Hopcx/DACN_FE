@@ -52,7 +52,7 @@
 .schedule-card__notice strong { display: block; color: #0f2a44; }
 .schedule-card__notice span { font-size: 13px; }
 .schedule-card__actions { justify-content: flex-end; }
-.schedule-card--open .ant-btn-primary:not(:disabled) { background: #0f9d8f; }
+.schedule-card--open .ant-btn-primary:not(:disabled) { background: #00796b; }
 .schedule-card--open .ant-btn-primary:not(:disabled):hover { background: #0b8578; }
 
 .attempt-topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
@@ -182,3 +182,18 @@
 .integrity-timeline { margin-top: 12px; }
 .integrity-timeline__time { color: #64748b; margin-left: 6px; }
 .integrity-timeline__meta { color: #64748b; font-size: 12px; }
+
+/* To-be T26 (WCAG 2.2 AA): bỏ qua tới câu hỏi, tiêu điểm nhìn rõ (2.4.7/2.4.11), vùng bấm tối thiểu 24px (2.5.8) */
+.skip-link { position: absolute; left: 8px; top: -48px; z-index: 1000; padding: 8px 14px; border-radius: 8px;
+  background: #0f2a44; color: #fff; font-weight: 600; }
+.skip-link:focus, .skip-link:focus-visible { top: 8px; color: #fff; outline: 2px solid #f59e0b; outline-offset: 2px; }
+.attempt-question__heading { display: inline; margin: 0; font-size: inherit; font-weight: inherit; line-height: inherit; }
+.attempt-question__heading:focus { outline: none; }
+.attempt-question__heading:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 4px; border-radius: 4px; }
+.attempt-page .palette-item:focus-visible,
+.attempt-page .ant-btn:focus-visible,
+.attempt-page a:focus-visible,
+.practice-page .palette-item:focus-visible,
+.practice-page .ant-btn:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.attempt-page .palette-item { min-width: 24px; min-height: 24px; }
+.attempt-page .ant-btn-link, .attempt-page .attempt-flag-btn, .practice-page .ant-btn-link { min-height: 24px; min-width: 24px; }
