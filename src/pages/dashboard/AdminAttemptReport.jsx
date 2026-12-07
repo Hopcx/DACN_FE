@@ -10,6 +10,8 @@ import { rowNumber, showTotalLabel } from '../../services/listView'
 import PageCard from '../../components/ui/PageCard'
 import StatusTag from '../../components/ui/StatusTag'
 import { LoadError, TableEmpty } from '../../components/ui/PageState'
+import IntegrityTimelineDrawer from '../../components/integrity/IntegrityTimelineDrawer'
+import { flagLabel, flagText } from '../../services/integrityView'
 
 const time = (value) => formatScheduleTime(value, 'utc')
 const optionsOf = (items) => (items || []).map(({ id, name }) => ({ value: id, label: name }))
@@ -37,6 +39,7 @@ export default function AdminAttemptReport() {
   const [voidBusy, setVoidBusy] = useState(false)
   const [voidError, setVoidError] = useState('')
   const [detail, setDetail] = useState(null)
+  const [timeline, setTimeline] = useState(null)   // To-be T25: lượt đang xem nhật ký
   const requestRef = useRef(0)
 
   // Bảng phân trang server: page nằm trong deps là đúng
@@ -97,6 +100,9 @@ export default function AdminAttemptReport() {
       <Select allowClear placeholder="Trạng thái" style={{ width: 180 }}
         options={Object.entries(stateLabel).map(([value, label]) => ({ value, label }))}
         value={filters.state} onChange={(value) => change('state', value)} />
+      <Select allowClear placeholder="Cần xem" aria-label="Lọc cần xem" style={{ width: 160 }}
+        options={[{ value: true, label: 'Chỉ lượt cần xem' }, { value: false, label: 'Không cần xem' }]}
+        value={filters.needsReview} onChange={(value) => change('needsReview', value)} />
       <div className="page-toolbar__end">
         <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>Tải lại</Button>
       </div>
@@ -162,7 +168,7 @@ export default function AdminAttemptReport() {
       pagination={{ current: page, pageSize: 10, total: report?.totalCount || 0,
         showSizeChanger: false, onChange: setPage, showTotal: showTotalLabel('lượt thi') }}
       locale={{ emptyText: <TableEmpty error={Boolean(loadError)} errorLabel="Không tải được dữ liệu."
-        filtered={Boolean(filters.examId || filters.classId || filters.subjectId || filters.state)}
+        filtered={Boolean(filters.examId || filters.classId || filters.subjectId || filters.state || filters.needsReview != null)}
         emptyLabel="Chưa có lượt thi" filteredLabel="Không có lượt thi khớp bộ lọc" /> }}
       columns={[
         { title: 'STT', key: 'stt', width: 64, align: 'center', render: (_, __, index) => rowNumber(page, 10, index) },
@@ -174,15 +180,22 @@ export default function AdminAttemptReport() {
         { title: 'Trạng thái', dataIndex: 'state', width: 110, render: stateTag },
         { title: 'Điểm gốc', dataIndex: 'totalMark', width: 100, align: 'right', render: (value) => value ?? '—' },
         { title: 'Kết quả', dataIndex: 'isPassed', width: 100, render: resultTag },
+        // To-be T25 (Q25-7 a): "Cần xem" kèm lý do + số lần rời tab; không phải kết luận gian lận
+        { title: 'Cần xem', key: 'integrity', width: 170, render: (_, row) => <span className="cell-stack">
+          {row.needsReview ? <span title={flagText(row.integrityFlags)}><StatusTag tone="warning">Cần xem</StatusTag></span> : <span>—</span>}
+          <small>{[...(row.integrityFlags || []).slice(0, 2).map(flagLabel), `rời tab ${row.visibilityCount ?? 0}`,
+            row.voidRequested && 'GV đề nghị hủy'].filter(Boolean).join(' · ')}</small></span> },
         // Smoke P1 bấm nút đầu tiên của dòng: "Hủy kết quả" phải đứng trước "Chi tiết"
         { title: 'Thao tác', key: 'actions', width: 230, render: (_, row) => <div className="page-actions">
           {row.state === 'voided'
             ? <span className="cell-stack"><StatusTag tone="danger">Đã hủy</StatusTag><small title={row.voidReason}>{row.voidReason}</small></span>
             : canVoid(row) && <Button danger size="small" icon={<DeleteOutlined />} onClick={() => openVoid(row)}>Hủy kết quả</Button>}
           <Button size="small" icon={<ProfileOutlined />} onClick={() => setDetail(row)}>Chi tiết</Button>
+          <Button size="small" onClick={() => setTimeline(row.attemptId)}>Nhật ký</Button>
         </div> },
       ]} />
     </PageCard>
+    <IntegrityTimelineDrawer open={Boolean(timeline)} attemptId={timeline} onClose={() => setTimeline(null)} onChanged={load} />
     <Modal title="Chi tiết lượt thi" open={Boolean(detail)} width={640} destroyOnHidden onCancel={() => setDetail(null)}
       footer={<>
         {canVoid(detail) && <Button danger icon={<DeleteOutlined />} onClick={() => openVoid(detail)}>Hủy kết quả</Button>}
