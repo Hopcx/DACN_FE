@@ -215,3 +215,28 @@ body .ant-tag.ant-tag-error:not(.ant-tag-disabled).ant-tag-filled { color: #a807
 .practice-page .ant-btn:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
 .attempt-page .palette-item { min-width: 24px; min-height: 24px; }
 .attempt-page .ant-btn-link, .attempt-page .attempt-flag-btn, .practice-page .ant-btn-link { min-height: 24px; min-width: 24px; }
+/* To-be T28: thẻ gia sư AI "Vì sao em sai?" — tương phản ≥ 4.5:1 cho mọi chữ */
+.tutor-card { margin-top: 16px; padding: 12px 14px; border-radius: 8px; background: #f5f3ff; border: 1px solid #ddd6fe; }
+.tutor-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.tutor-card__title { margin: 0; font-size: 15px; color: #3b0764; }
+.tutor-card__intro { margin: 0 0 8px; color: #334155; }
+.tutor-card__notice { margin: 8px 0 0; font-size: 12px; color: #475569; }
+.tutor-badge { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12px; background: #fef3c7; color: #78350f; border: 1px solid #f59e0b; }
+.tutor-badge.is-reviewed { background: #dcfce7; color: #14532d; border-color: #22c55e; }
+.tutor-card__levels { display: grid; gap: 10px; }
+.tutor-level { padding: 8px 10px; border-radius: 6px; background: #fff; border-left: 3px solid #6d28d9; }
+.tutor-level__title { display: block; color: #3b0764; margin-bottom: 2px; }
+.tutor-level__text { margin: 0 !important; white-space: pre-wrap; color: #1f2937; }
+.tutor-level__self { margin: 6px 0 0; color: #1f2937; }
+.tutor-card__actions { margin-top: 10px; }
+.tutor-card .ant-btn-dangerous.ant-btn-variant-text:not(:disabled) { color: #b91c1c; }
+.tutor-card .ant-btn { min-height: 24px; }
+.tutor-card .ant-btn-primary:not(:disabled) { background: #5b21b6; }
+.tutor-card .ant-btn-primary:not(:disabled):hover { background: #4c1d95; }
+.tutor-card .ant-btn:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.tutor-hint-item { padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+.tutor-hint-item:last-child { border-bottom: 0; }
+.tutor-hint-item__meta { color: #475569; font-size: 12px; }
+.tutor-hints-modal .ant-typography-secondary,
+.tutor-hints-modal .ant-input-data-count { color: #475569; }
+.tutor-hints-modal .ant-btn-dangerous.ant-btn-variant-outlined:not(:disabled) { color: #cf1322; border-color: #cf1322; }

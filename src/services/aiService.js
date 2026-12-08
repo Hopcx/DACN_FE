@@ -18,3 +18,13 @@ export const getOptionExplanations = async (questionId) => readPayload(await axi
 export const saveOptionExplanations = async (questionId, body) =>
   readPayload(await axiosClient.put(`/questions/${questionId}/explanations`, body))
 export const getAiUsage = async () => readPayload(await axiosClient.get('/ai/usage'))
+
+// To-be T28: gia sư AI "Vì sao em sai?" (contract 07-tobe-endpoints.md mục T28).
+export const getTutorStatus = async () => readPayload(await axiosClient.get('/ai/tutor/status'))
+export const askTutor = async (body) => readPayload(await axiosClient.post('/ai/tutor', body, { timeout: 120000 }))
+export const sendTutorEvents = async (body) => readPayload(await axiosClient.post('/ai/tutor/events', body))
+export const getTutorHints = async (questionId) => readPayload(await axiosClient.get(`/questions/${questionId}/ai/tutor-hints`))
+export const approveTutorHint = async (id, body) => readPayload(await axiosClient.post(`/ai/tutor-hints/${id}/approve`, body ?? null))
+export const hideTutorHint = async (id) => readPayload(await axiosClient.post(`/ai/tutor-hints/${id}/hide`))
+export const getTutorUsage = async (subjectId) =>
+  readPayload(await axiosClient.get('/ai/tutor/usage', { params: subjectId ? { subjectId } : undefined }))
