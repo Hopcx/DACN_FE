@@ -15,6 +15,7 @@ import { hasItems, reviewRows } from '../../services/itemAnswerView'
 import { isShortAnswer } from '../../services/shortAnswerView'
 import { ROUTES } from '../../data/constants'
 import OptionExplanation from '../../components/question/OptionExplanation'   // To-be T27
+import TutorCard from '../../components/question/TutorCard'   // To-be T28
 
 const LETTERS = 'ABCDEFGHIJ'
 const PAGE_SIZE = 20
@@ -80,6 +81,8 @@ function NotebookDetail({ questionId, onChanged, onRemoved }) {
       Lần sai gần nhất bạn chọn phương án ứng với hiểu sai: <strong>{detail.card.lastMisconception.name}</strong>
       {detail.card.lastMisconception.description ? <span> — {detail.card.lastMisconception.description}</span> : null}
     </div>}
+    {/* To-be T28: gia sư AI trong sổ lỗi sai (lựa chọn lấy từ lần sai gần nhất phía máy chủ) */}
+    <TutorCard key={`notebook-${questionId}`} source="notebook" contextId={null} id={questionId} question={q} isCorrect={false} />
     <Typography.Text type="secondary" className="notebook-detail__meta">
       {ORIGIN_LABELS[detail.card.origin] || detail.card.origin} · sai {detail.card.wrongCount} lần
       {detail.card.lastWrongAtUtc && ` · lần sai gần nhất ${formatDay(detail.card.lastWrongAtUtc)} (${SOURCE_LABELS[detail.card.lastWrongSourceKind] || '—'})`}

@@ -19,6 +19,7 @@ import { subjectsApi } from '../../services/catalogService'
 import { getApiError } from '../../api/response'
 import { getAiUsage } from '../../services/aiService'   // To-be T27
 import { formatUsd } from '../../services/aiView'
+import TutorUsageCard from '../../components/analysis/TutorUsageCard'   // To-be T28
 import { ROUTES } from '../../data/constants'
 import './adminDashboard.css'
 
@@ -159,13 +160,15 @@ export default function AdminDashboardPage() {
         <h2 className="page-section-title">Trợ lý AI — tháng {aiUsage.month} {!aiUsage.enabled && <small>(đang tắt)</small>}</h2>
         <div className="ai-usage" data-testid="ai-usage">
           <span><strong>{formatUsd(aiUsage.spentUsd)}</strong><small>đã dùng / ngân sách {formatUsd(aiUsage.budgetUsd)}</small></span>
-          <span><strong>{number(aiUsage.calls)}</strong><small>lượt soạn nháp</small></span>
+          <span><strong>{number(aiUsage.calls - (aiUsage.tutorCalls || 0))}</strong><small>lượt soạn nháp</small></span>
           <span><strong>{number(aiUsage.approved)}</strong><small>đã duyệt</small></span>
           <span><strong>{number(aiUsage.rejected)}</strong><small>đã bỏ</small></span>
           <span><strong>{number(aiUsage.drafts)}</strong><small>chờ duyệt</small></span>
         </div>
-        <p className="dash-note">Mô hình: {aiUsage.model}. Chỉ tính lượt gọi thật (bản nháp dùng lại từ bộ nhớ đệm không tốn phí).</p>
+        <p className="dash-note">Mô hình: {aiUsage.model}. Chỉ tính lượt gọi thật (bản nháp dùng lại từ bộ nhớ đệm không tốn phí).
+          {aiUsage.tutorCalls ? ` Gia sư AI: ${number(aiUsage.tutorCalls)} lượt, ${formatUsd(aiUsage.tutorCostUsd)} (đã gồm trong tổng).` : ''}</p>
       </PageCard>}
+      {String(user?.levelId) === '1' && <TutorUsageCard />}
       {fallback && <Alert type="info" showIcon className="dash-fallback"
         title="Tài khoản của bạn chỉ xem được số liệu danh mục. Số liệu lượt thi và lịch hôm nay dành cho quản trị viên." />}
     </section>

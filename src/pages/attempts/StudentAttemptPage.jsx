@@ -16,6 +16,7 @@ import GroupPassage from '../../components/question/GroupPassage'
 import ReviewScore from '../../components/question/ReviewScore'
 import MisconceptionHint from '../../components/question/MisconceptionHint'
 import OptionExplanation from '../../components/question/OptionExplanation'   // To-be T27
+import TutorCard from '../../components/question/TutorCard'   // To-be T28
 import { groupOf, groupRange } from '../../services/questionGroupView'
 import { hasItems, isMatching, isStatements } from '../../services/itemAnswerView'
 import { formatDuration, reviewErrorMessage, reviewQuestionState } from '../../services/attemptReview'
@@ -584,6 +585,9 @@ export default function StudentAttemptPage() {
               <Typography.Text strong>Lời giải</Typography.Text>
               <Typography.Paragraph className="review-explanation__text">{reviewQuestion.explanation}</Typography.Paragraph>
             </div>}
+            {/* To-be T28: gia sư AI dưới câu sai khi xem lại bài thi (máy chủ kiểm cùng điều kiện mở xem lại) */}
+            <TutorCard key={`exam-${reviewQuestion.id}`} source="examReview" contextId={id} id={reviewQuestion.id} question={reviewQuestion}
+              isCorrect={reviewQuestion.isCorrect} />
             <div className="attempt-question__footer">
               <span />
               <Space>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Alert, Button, Checkbox, Col, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Switch, Table, Tag, Tooltip,
   Typography } from 'antd'
-import { BarChartOutlined, BulbOutlined, CommentOutlined, DeleteOutlined, DownloadOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined, FileExcelOutlined,
+import { BarChartOutlined, BulbOutlined, CommentOutlined, RobotOutlined, DeleteOutlined, DownloadOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined, FileExcelOutlined,
   PaperClipOutlined, PlusOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons'
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../../data/constants'
@@ -13,6 +13,7 @@ import QuestionMediaPanel from './QuestionMediaPanel'
 import QuestionStatisticsModal from './QuestionStatisticsModal'
 import AnswerMisconceptionModal from './AnswerMisconceptionModal'   // To-be T24
 import OptionExplanationModal from './OptionExplanationModal'   // To-be T27
+import TutorHintsModal from './TutorHintsModal'   // To-be T28
 import { OPTION_EXPLANATION_MAX } from '../../services/aiView'
 import { LoadError, TableEmpty } from '../../components/ui/PageState'
 import { getApiError, toLoadError } from '../../api/response'
@@ -58,6 +59,7 @@ export default function QuestionBankPage() {
   const [statsQuestion, setStatsQuestion] = useState(null)   // To-be T22: thống kê chất lượng câu
   const [misconceptionQuestion, setMisconceptionQuestion] = useState(null)   // To-be T24: hiểu sai theo phương án
   const [explanationQuestion, setExplanationQuestion] = useState(null)   // To-be T27: lời giải từng phương án (+ nháp AI)
+  const [tutorQuestion, setTutorQuestion] = useState(null)   // To-be T28: hậu kiểm gia sư AI
   const [exportErrors, setExportErrors] = useState([])
   const [exportNotice, setExportNotice] = useState('')   // To-be T18: số câu thuộc đoạn bị bỏ khi xuất Excel
   const [exporting, setExporting] = useState(false)
@@ -320,7 +322,7 @@ export default function QuestionBankPage() {
               : item.questionTypeId === MATCHING_TYPE ? item.answers?.map((x) => `${x.content} ↔ ${x.matchContent}`).join(' · ')
               : item.questionTypeId === STATEMENTS_TYPE ? item.answers?.map((x) => `${x.content} (${x.isCorrect ? 'Đ' : 'S'})`).join(' · ')
               : item.answers?.map((x) => `${x.content}${x.isCorrect ? ' ✓' : ''}`).join(' · ') },
-          { title: 'Thao tác', key: 'actions', width: 290, render: (_, item) => item.isUsedInExam
+          { title: 'Thao tác', key: 'actions', width: 330, render: (_, item) => item.isUsedInExam
             ? <div className="page-actions"><StatusTag tone="info">Đã dùng trong đề</StatusTag>
               <Button size="small" icon={<BarChartOutlined />} onClick={() => setStatsQuestion(item)}>Thống kê</Button>
               {MISCONCEPTION_TYPES.includes(item.questionTypeId) && item.status !== 255 && <Tooltip title="Hiểu sai theo phương án">
@@ -328,7 +330,10 @@ export default function QuestionBankPage() {
                   onClick={() => setMisconceptionQuestion(item)} /></Tooltip>}
               {MISCONCEPTION_TYPES.includes(item.questionTypeId) && item.status !== 255 && <Tooltip title="Lời giải từng phương án (AI)">
                 <Button size="small" icon={<CommentOutlined />} aria-label={`Lời giải từng phương án câu ${item.id}`}
-                  onClick={() => setExplanationQuestion(item)} /></Tooltip>}</div>
+                  onClick={() => setExplanationQuestion(item)} /></Tooltip>}
+              {MISCONCEPTION_TYPES.includes(item.questionTypeId) && item.status !== 255 && <Tooltip title="Gia sư AI (hậu kiểm)">
+                <Button size="small" icon={<RobotOutlined />} aria-label={`Gia sư AI câu ${item.id}`}
+                  onClick={() => setTutorQuestion(item)} /></Tooltip>}</div>
             : <div className="page-actions">
               <Button size="small" icon={<EditOutlined />} onClick={() => showForm(item)}>Sửa</Button>
               <Button size="small" icon={<BarChartOutlined />} onClick={() => setStatsQuestion(item)}>Thống kê</Button>
@@ -338,6 +343,9 @@ export default function QuestionBankPage() {
               {MISCONCEPTION_TYPES.includes(item.questionTypeId) && item.status !== 255 && <Tooltip title="Lời giải từng phương án (AI)">
                 <Button size="small" icon={<CommentOutlined />} aria-label={`Lời giải từng phương án câu ${item.id}`}
                   onClick={() => setExplanationQuestion(item)} /></Tooltip>}
+              {MISCONCEPTION_TYPES.includes(item.questionTypeId) && item.status !== 255 && <Tooltip title="Gia sư AI (hậu kiểm)">
+                <Button size="small" icon={<RobotOutlined />} aria-label={`Gia sư AI câu ${item.id}`}
+                  onClick={() => setTutorQuestion(item)} /></Tooltip>}
               {item.status !== 255
                 ? <Popconfirm title="Ẩn câu hỏi này?" onConfirm={() => remove(item.id)}>
                   <Button size="small" danger icon={<EyeInvisibleOutlined />}>Ẩn</Button></Popconfirm>
@@ -546,5 +554,6 @@ export default function QuestionBankPage() {
     <AnswerMisconceptionModal question={misconceptionQuestion} onClose={() => setMisconceptionQuestion(null)} />
     {/* key theo câu (review R2): đổi/đóng câu → mount lại, bỏ trạng thái và kết quả về muộn của câu trước */}
     <OptionExplanationModal key={explanationQuestion?.id ?? 'none'} question={explanationQuestion} onClose={() => setExplanationQuestion(null)} onSaved={() => load()} />
+    <TutorHintsModal key={tutorQuestion?.id ?? 'none'} question={tutorQuestion} onClose={() => setTutorQuestion(null)} />
   </section>
 }
