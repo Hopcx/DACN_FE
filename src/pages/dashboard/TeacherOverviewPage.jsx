@@ -10,6 +10,7 @@ import { getTeacherOverview } from '../../services/classService'
 import { excelErrorMessage } from '../../services/excelFile'
 import { formatScheduleTime } from '../../services/scheduleTime'
 import { ROUTES } from '../../data/constants'
+import TutorUsageCard from '../../components/analysis/TutorUsageCard'   // To-be T28
 import './adminDashboard.css'
 
 const number = (value) => (value == null ? '–' : new Intl.NumberFormat('vi-VN').format(value))
@@ -132,6 +133,7 @@ export default function TeacherOverviewPage() {
             ]} />
         </PageCard>
       </>}
+      <TutorUsageCard />
     </section>
   )
 }

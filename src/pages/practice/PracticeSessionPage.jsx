@@ -25,6 +25,7 @@ import { cbmLabel, CONFIDENCE_OPTIONS, confidenceLabel, reviewErrorMessage, toCo
 import { addToNotebook } from '../../services/reviewService'
 import MisconceptionHint from '../../components/question/MisconceptionHint'
 import OptionExplanation from '../../components/question/OptionExplanation'   // To-be T27
+import TutorCard from '../../components/question/TutorCard'   // To-be T28
 import { explanationsFromCheck, explanationsFromOptions } from '../../services/aiView'
 import { hintsFromCheck, hintsFromOptions } from '../../services/misconceptionView'
 
@@ -418,6 +419,9 @@ export default function PracticeSessionPage() {
                 explanations={explanationsFromOptions(question.options)} />
               {!question.selectedAnswerIds.length && <Typography.Text type="secondary">Bạn chưa trả lời câu này.</Typography.Text>}
               <Explanation text={question.explanation} />
+              {/* To-be T28: gia sư AI dưới câu sai (phiên đã nộp) */}
+              <TutorCard key={`review-${question.id}`} source="practiceReview" contextId={id} id={question.id} question={question}
+                isCorrect={question.isCorrect} />
             </>
             : result && isShortAnswer(question)
               ? <>
@@ -434,6 +438,9 @@ export default function PracticeSessionPage() {
                 <RevealedOptions options={question.options} selected={result.selectedAnswerIds} correctIds={result.correctAnswerIds}
                   hints={hintsFromCheck(result)} explanations={explanationsFromCheck(result)} />
                 <Explanation text={result.explanation} />
+                {/* To-be T28: gia sư AI tự hiện ngay sau khi kiểm tra câu sai */}
+                <TutorCard key={`check-${question.id}`} source="practice" contextId={id} id={question.id} question={question}
+                  isCorrect={result.isCorrect} />
               </>
               : hasItems(question)
                 ? <ItemAnswerInput question={question} disabled={busy || timeUp} value={choices[question.id]} onChange={(next) => choose(question, next)} />
