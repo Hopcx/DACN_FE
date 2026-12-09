@@ -9,6 +9,8 @@ export const ITEM_FLAGS = {
   tooEasy: { label: 'Quá dễ', tone: 'info', hint: 'Hầu hết học viên làm đúng.' },
   ineffectiveDistractor: { label: 'Phương án không hiệu quả', tone: 'info', hint: 'Có phương án sai gần như không ai chọn.' },
   lowData: { label: 'Ít dữ liệu', tone: 'default', hint: 'Chưa đủ lượt làm để kết luận về độ phân biệt.' },
+  // To-be T29 (Q29-11): câu do AI soạn (đã duyệt) bị gắn cờ chất lượng → giảng viên xem lại
+  aiReview: { label: 'Câu AI cần xem lại', tone: 'purple', hint: 'Câu do AI soạn nháp bị gắn cờ chất lượng. Hãy xem lại nội dung và đáp án.' },
 }
 export const flagView = (flag) => ITEM_FLAGS[flag] || { label: flag, tone: 'default', hint: '' }
 
@@ -57,6 +59,7 @@ export function filterItems(items, mode) {
   const list = items || []
   if (mode === 'flagged') return list.filter((x) => visibleFlags(x.flags).length > 0)
   if (mode === 'suspectKey') return list.filter((x) => (x.flags || []).includes('suspectKey'))
+  if (mode === 'ai') return list.filter((x) => x.aiOrigin)   // To-be T29
   return list
 }
 

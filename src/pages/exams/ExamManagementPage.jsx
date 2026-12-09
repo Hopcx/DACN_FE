@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Alert, Button, Checkbox, Col, Form, Input, InputNumber, Modal, Row, Select, Space, Table, Tag, Typography } from 'antd'
-import { CloseOutlined, DeleteOutlined, EditOutlined, FileTextOutlined, PlusOutlined, ReloadOutlined, SettingOutlined } from '@ant-design/icons'
+import { AppstoreOutlined, CloseOutlined, DeleteOutlined, EditOutlined, FileTextOutlined, PlusOutlined, ReloadOutlined, SettingOutlined } from '@ant-design/icons'
 import PageHeader from '../../components/ui/PageHeader'
 import PageCard from '../../components/ui/PageCard'
 import StatusTag from '../../components/ui/StatusTag'
@@ -11,6 +11,7 @@ import { visibleExams } from '../../services/examList'
 import { rowNumber, showTotalLabel } from '../../services/listView'
 import { createExam, createVariant, getExams, getExamSubjects, getQuestionOptions, getVariants, updateExam, updateVariant } from '../../services/examService'
 import { withWholeGroups } from '../../services/questionGroupView'
+import ExamBlueprintModal from './ExamBlueprintModal'   // To-be T29
 
 const stateOptions = [{ value: 2, label: 'Nháp' }, { value: 1, label: 'Công khai' }]
 // T21: Exams.ScoringPolicy (0 = chấm cả câu, 1 = chấm từng phần)
@@ -35,6 +36,7 @@ export default function ExamManagementPage() {
   const [editingVariant, setEditingVariant] = useState(null)
   const [examOpen, setExamOpen] = useState(false)
   const [variantOpen, setVariantOpen] = useState(false)
+  const [blueprintOpen, setBlueprintOpen] = useState(false)   // To-be T29: ma trận đề
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loadError, setLoadError] = useState(null)
@@ -62,7 +64,7 @@ export default function ExamManagementPage() {
   async function selectExam(item) {
     const requestId = ++variantRequestRef.current
     // Đổi sang bài khác thì bỏ mã đề của bài cũ, tránh "Sửa" gửi mã đề sai bài khi tải lỗi
-    if (selectedExam?.id !== item.id) { setVariants([]); setQuestions([]) }
+    if (selectedExam?.id !== item.id) { setVariants([]); setQuestions([]); setBlueprintOpen(false) }
     setSelectedExam(item); setVariantError(''); setVariantsLoading(true)
     try {
       const [variantItems, questionItems] = await Promise.all([getVariants(item.id), getQuestionOptions(item.id)])
@@ -166,8 +168,9 @@ export default function ExamManagementPage() {
       {variantError && <Alert type="error" showIcon title={variantError} className="page-alert" />}
       <div className="page-toolbar">
         <Button type="primary" icon={<PlusOutlined />} disabled={selectedExam.status === 1} onClick={() => openVariant(null)}>Tạo mã đề</Button>
+        <Button icon={<AppstoreOutlined />} onClick={() => setBlueprintOpen(true)}>Ma trận đề</Button>
         <Button icon={<ReloadOutlined />} loading={variantsLoading} onClick={() => selectExam(selectedExam)}>Tải lại</Button>
-        <Button icon={<CloseOutlined />} onClick={() => setSelectedExam(null)}>Đóng</Button>
+        <Button icon={<CloseOutlined />} onClick={() => { setSelectedExam(null); setBlueprintOpen(false) }}>Đóng</Button>
       </div>
       {/* pagination={false}: trang chỉ có một thanh phân trang (smoke P1 bấm trang cuối của bảng bài thi) */}
       <Table rowKey="id" size="middle" loading={variantsLoading} dataSource={variants} pagination={false}
@@ -181,6 +184,8 @@ export default function ExamManagementPage() {
             ? <Button size="small" icon={<EditOutlined />} onClick={() => openVariant(item)}>Sửa</Button> : null },
         ]} />
     </PageCard>}
+    {blueprintOpen && selectedExam && <ExamBlueprintModal key={selectedExam.id} exam={selectedExam} subjectName={subjectName(selectedExam.subjectId)}
+      existingCodes={variants.map((v) => v.code)} onClose={() => setBlueprintOpen(false)} onCreated={() => selectExam(selectedExam)} />}
     <Modal title={editingExam ? 'Cấu hình bài thi' : 'Tạo bài thi'} open={examOpen} onCancel={() => setExamOpen(false)} onOk={() => examForm.submit()} confirmLoading={saving} width={640} destroyOnHidden>
       {examError && <Alert type="error" showIcon title={examError} className="page-alert" />}
       <Form form={examForm} layout="vertical" onFinish={saveExam}>
