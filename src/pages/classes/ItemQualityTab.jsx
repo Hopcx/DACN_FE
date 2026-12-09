@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Button, Segmented, Select, Space, Table, Typography } from 'antd'
+import { Alert, Button, Segmented, Select, Space, Table, Tag, Typography } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import ItemQualityDetail, { ItemFlags } from '../../components/analysis/ItemQualityDetail'
 import StatusTag from '../../components/ui/StatusTag'
@@ -12,6 +12,7 @@ const FILTERS = [
   { value: 'all', label: 'Tất cả' },
   { value: 'flagged', label: 'Có cảnh báo' },
   { value: 'suspectKey', label: 'Có thể sai đáp án' },
+  { value: 'ai', label: 'Câu AI' },   // To-be T29
 ]
 
 // To-be T22 (Q22-3/4): chất lượng câu hỏi của lớp — chỉ bài thi, lượt được tính như báo cáo lớp. Đổi lớp thì tạo lại (key).
@@ -63,6 +64,7 @@ export default function ItemQualityTab({ classId }) {
       {data.attemptCount} lượt thi · {data.items.length} câu
       {counts.suspectKey > 0 && <> · <StatusTag tone="danger">{counts.suspectKey} câu có thể sai đáp án</StatusTag></>}
       {counts.weakDiscrimination > 0 && <> · <StatusTag tone="warning">{counts.weakDiscrimination} câu phân biệt kém</StatusTag></>}
+      {counts.aiReview > 0 && <> · <StatusTag tone="purple">{counts.aiReview} câu AI cần xem lại</StatusTag></>}
       {data.truncated && <span className="muted"> · chỉ hiện 500 câu đầu</span>}
       <span className="muted"> · tính lúc {formatComputedAt(data.computedAtUtc)} (số liệu cập nhật sau tối đa 5 phút)</span>
     </Typography.Paragraph>}
@@ -78,7 +80,7 @@ export default function ItemQualityTab({ classId }) {
       columns={[
         { title: 'Mã câu', dataIndex: 'questionId', width: 80 },
         { title: 'Nội dung', dataIndex: 'content', render: (value, row) => <span className="class-report__content">{value}
-          {row.hidden && <span className="muted"> (đã ẩn)</span>}</span> },
+          {row.hidden && <span className="muted"> (đã ẩn)</span>}{row.aiOrigin && <Tag color="purple" className="ml-2">AI</Tag>}</span> },
         { title: 'Chương', dataIndex: 'chapterName', width: 140, render: (value) => value || '—' },
         { title: 'Số lượt', dataIndex: 'answers', width: 80, align: 'right' },
         { title: 'Độ khó p', key: 'p', width: 140, align: 'right', render: (_, row) => formatDifficulty(row) },

@@ -42,3 +42,5 @@ export const getTags = async ({ textSearch, includeHidden } = {}) =>
 export const createTag = async (name) => readPayload(await axiosClient.post('/tags', { name }))
 // To-be T22 (Q22-4): thống kê chất lượng của một câu trên mọi lượt thi (không có đáp án đúng)
 export const getQuestionStatistics = async (id) => readPayload(await axiosClient.get(`/questions/${id}/statistics`))
+// To-be T29: tải đủ một câu (kể cả câu nháp AI Status 0) để mở form sửa từ danh sách chờ duyệt
+export const getQuestion = async (id) => readPayload(await axiosClient.get(`/questions/${id}`))

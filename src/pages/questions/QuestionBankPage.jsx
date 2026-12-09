@@ -14,10 +14,12 @@ import QuestionStatisticsModal from './QuestionStatisticsModal'
 import AnswerMisconceptionModal from './AnswerMisconceptionModal'   // To-be T24
 import OptionExplanationModal from './OptionExplanationModal'   // To-be T27
 import TutorHintsModal from './TutorHintsModal'   // To-be T28
+import AiDraftPanel from './AiDraftPanel'   // To-be T29
+import { aiOriginView, draftErrorMessage } from '../../services/blueprintView'
 import { OPTION_EXPLANATION_MAX } from '../../services/aiView'
 import { LoadError, TableEmpty } from '../../components/ui/PageState'
 import { getApiError, toLoadError } from '../../api/response'
-import { createQuestion, createTag, deleteQuestion, downloadQuestionTemplate, getChapters, getQuestionLevels, getQuestionsPage,
+import { createQuestion, createTag, deleteQuestion, downloadQuestionTemplate, getChapters, getQuestion, getQuestionLevels, getQuestionsPage,
   getQuestionSubjects, getQuestionTypes, getTags, importQuestions, updateQuestion, exportQuestions } from '../../services/questionService'
 import { chapterProblem, duplicateTagId, EXPLANATION_MAX, MAX_TAGS, metadataOptions, normalizeTagName, questionBody,
   restoreBody, tagKey, tagProblem, tagSummary } from '../../services/questionMetadata'
@@ -60,6 +62,7 @@ export default function QuestionBankPage() {
   const [misconceptionQuestion, setMisconceptionQuestion] = useState(null)   // To-be T24: hiểu sai theo phương án
   const [explanationQuestion, setExplanationQuestion] = useState(null)   // To-be T27: lời giải từng phương án (+ nháp AI)
   const [tutorQuestion, setTutorQuestion] = useState(null)   // To-be T28: hậu kiểm gia sư AI
+  const [aiPanelVersion, setAiPanelVersion] = useState(0)   // To-be T29: tải lại danh sách câu AI chờ duyệt sau khi sửa câu
   const [exportErrors, setExportErrors] = useState([])
   const [exportNotice, setExportNotice] = useState('')   // To-be T18: số câu thuộc đoạn bị bỏ khi xuất Excel
   const [exporting, setExporting] = useState(false)
@@ -181,8 +184,19 @@ export default function QuestionBankPage() {
       if (editing) await updateQuestion(editing.id, body)
       else await createQuestion(body)
       setOpen(false); await load()
-    } catch (failure) { setFormError(getApiError(failure)) }
+      if (editing?.aiOrigin) setAiPanelVersion((v) => v + 1)
+    } catch (failure) {
+      // To-be T29: câu AI chưa duyệt không kích hoạt qua form (400 AI_DRAFT_NOT_APPROVED)
+      setFormError(String(failure?.response?.data?.message || '').startsWith('AI_DRAFT_') ? draftErrorMessage(failure) : getApiError(failure))
+    }
     finally { setSaving(false) }
+  }
+
+  // To-be T29: mở form sửa câu nháp AI từ danh sách chờ duyệt (câu Status 0 có thể không nằm ở trang hiện tại)
+  async function editById(id) {
+    setError('')
+    try { showForm(await getQuestion(id)) }
+    catch (failure) { setError(getApiError(failure)) }
   }
 
   async function remove(id) {
@@ -200,7 +214,10 @@ export default function QuestionBankPage() {
       await updateQuestion(item.id, body)
       if (droppedChapter) setImportNotice('Đã hiện lại câu hỏi; chương cũ đã bị ẩn nên câu được bỏ chương.')
       await load()
-    } catch (failure) { setError(getApiError(failure)) }
+    } catch (failure) {
+      // To-be T29 (review R1): câu AI đã bỏ / chưa duyệt không hiện lại được (400 AI_DRAFT_DISCARDED / AI_DRAFT_NOT_APPROVED)
+      setError(String(failure?.response?.data?.message || '').startsWith('AI_DRAFT_') ? draftErrorMessage(failure) : getApiError(failure))
+    }
   }
 
   async function upload() {
@@ -299,7 +316,9 @@ export default function QuestionBankPage() {
             // To-be T18: câu thuộc đoạn dùng chung có nhãn tên đoạn
             render: (value, item) => <>{item.groupId && <Tag color="blue" className="question-group-tag">Đoạn: {item.groupTitle}</Tag>}{item.mediaCount > 0 ? <span><Tooltip title={`${item.mediaCount} ảnh/âm thanh`}>
               <PaperClipOutlined aria-label={`${item.mediaCount} media`} className="question-media__mark" /></Tooltip> {value}</span> : value}
-              {item.missingAltCount > 0 && <Tag color="red" className="ml-2" data-testid="question-missing-alt">Ảnh thiếu mô tả</Tag>}</> },   /* To-be T26 */
+              {item.missingAltCount > 0 && <Tag color="red" className="ml-2" data-testid="question-missing-alt">Ảnh thiếu mô tả</Tag>}
+              {aiOriginView(item.aiOrigin) && <Tooltip title={aiOriginView(item.aiOrigin).hint}>
+                <Tag color={aiOriginView(item.aiOrigin).color} className="ml-2" data-testid="question-ai-origin">{aiOriginView(item.aiOrigin).label}</Tag></Tooltip>}</> },   /* To-be T26, T29 */
           { title: 'Môn học', dataIndex: 'subjectId', width: 160, render: (id) => label(subjects, id) },
           { title: 'Chương', dataIndex: 'chapterId', width: 160, ellipsis: { showTitle: true },
             render: (id) => (id == null ? '—' : chapterName(id) ?? `#${id}`) },
@@ -353,6 +372,15 @@ export default function QuestionBankPage() {
                   <Button size="small" icon={<EyeOutlined />}>Hiện</Button></Popconfirm>}
             </div> },
         ]} />
+    </PageCard>
+    {/* To-be T29: câu AI chờ duyệt + hậu kiểm theo môn đang lọc */}
+    <PageCard>
+      <h2 className="page-section-title">Câu AI chờ duyệt</h2>
+      {filters.subjectId
+        ? <AiDraftPanel key={`${filters.subjectId}-${aiPanelVersion}`} subjectId={filters.subjectId} subjectName={label(subjects, filters.subjectId)}
+          chapters={chaptersOf(filters.subjectId).filter((x) => x.status === 1 || x.status === true || x.status == null)} levels={choices(levels)}
+          onEdit={editById} onChanged={load} />
+        : <Typography.Paragraph type="secondary">Chọn môn học ở bộ lọc để AI soạn nháp câu, duyệt câu nháp và xem hậu kiểm câu AI.</Typography.Paragraph>}
     </PageCard>
     <PageCard>
       <h2 className="page-section-title">Nhập / xuất Excel</h2>

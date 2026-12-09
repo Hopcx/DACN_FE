@@ -28,3 +28,11 @@ export const approveTutorHint = async (id, body) => readPayload(await axiosClien
 export const hideTutorHint = async (id) => readPayload(await axiosClient.post(`/ai/tutor-hints/${id}/hide`))
 export const getTutorUsage = async (subjectId) =>
   readPayload(await axiosClient.get('/ai/tutor/usage', { params: subjectId ? { subjectId } : undefined }))
+
+// To-be T29: AI soạn nháp câu hỏi theo ô ma trận + duyệt/bỏ + hậu kiểm (contract 07-tobe-endpoints.md mục T29)
+export const generateQuestionDrafts = async (subjectId, body) =>
+  readPayload(await axiosClient.post(`/subjects/${subjectId}/ai/question-drafts`, body, { timeout: 120000 }))
+export const getQuestionDrafts = async (subjectId) => readPayload(await axiosClient.get(`/subjects/${subjectId}/ai/question-drafts`))
+export const approveQuestionDraft = async (questionId) => readPayload(await axiosClient.post(`/questions/${questionId}/ai-draft/approve`))
+export const discardQuestionDraft = async (questionId) => readPayload(await axiosClient.post(`/questions/${questionId}/ai-draft/discard`))
+export const getQuestionAudit = async (subjectId) => readPayload(await axiosClient.get(`/subjects/${subjectId}/ai/question-audit`))
