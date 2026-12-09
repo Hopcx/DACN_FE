@@ -160,13 +160,15 @@ export default function AdminDashboardPage() {
         <h2 className="page-section-title">Trợ lý AI — tháng {aiUsage.month} {!aiUsage.enabled && <small>(đang tắt)</small>}</h2>
         <div className="ai-usage" data-testid="ai-usage">
           <span><strong>{formatUsd(aiUsage.spentUsd)}</strong><small>đã dùng / ngân sách {formatUsd(aiUsage.budgetUsd)}</small></span>
-          <span><strong>{number(aiUsage.calls - (aiUsage.tutorCalls || 0))}</strong><small>lượt soạn nháp</small></span>
+          <span><strong>{number(aiUsage.calls - (aiUsage.tutorCalls || 0) - (aiUsage.questionDrafts?.calls || 0))}</strong><small>lượt soạn lời giải</small></span>
           <span><strong>{number(aiUsage.approved)}</strong><small>đã duyệt</small></span>
           <span><strong>{number(aiUsage.rejected)}</strong><small>đã bỏ</small></span>
           <span><strong>{number(aiUsage.drafts)}</strong><small>chờ duyệt</small></span>
         </div>
         <p className="dash-note">Mô hình: {aiUsage.model}. Chỉ tính lượt gọi thật (bản nháp dùng lại từ bộ nhớ đệm không tốn phí).
-          {aiUsage.tutorCalls ? ` Gia sư AI: ${number(aiUsage.tutorCalls)} lượt, ${formatUsd(aiUsage.tutorCostUsd)} (đã gồm trong tổng).` : ''}</p>
+          {aiUsage.tutorCalls ? ` Gia sư AI: ${number(aiUsage.tutorCalls)} lượt, ${formatUsd(aiUsage.tutorCostUsd)} (đã gồm trong tổng).` : ''}
+          {/* To-be T29 */}
+          {aiUsage.questionDrafts?.calls ? ` Soạn nháp câu hỏi: ${number(aiUsage.questionDrafts.calls)} lượt, ${number(aiUsage.questionDrafts.created)} câu (đã duyệt ${number(aiUsage.questionDrafts.approved)}, bỏ ${number(aiUsage.questionDrafts.discarded)}, chờ ${number(aiUsage.questionDrafts.pending)}), ${formatUsd(aiUsage.questionDrafts.costUsd)} (đã gồm trong tổng).` : ''}</p>
       </PageCard>}
       {String(user?.levelId) === '1' && <TutorUsageCard />}
       {fallback && <Alert type="info" showIcon className="dash-fallback"

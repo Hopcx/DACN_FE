@@ -229,3 +229,20 @@ a:hover {
 .ant-tag.ant-tag-orange:not(.ant-tag-solid), .ant-tag.ant-tag-warning:not(.ant-tag-solid) { color: #873800 !important; }
 .ant-tag.ant-tag-gold:not(.ant-tag-solid) { color: #874d00 !important; }
 .ant-tag.ant-tag-lime:not(.ant-tag-solid) { color: #3f6600 !important; }
+
+/* To-be T29: ma trận đề + câu AI chờ duyệt */
+.blueprint-cell { display: flex; flex-direction: column; gap: 2px; }
+.blueprint-cell__hint { font-size: 12px; color: #595959; }
+.blueprint-cell__hint--short { color: #a8071a; font-weight: 600; }
+.field-label { display: inline-block; font-size: 13px; color: #262626; }
+.blueprint-preview { margin-top: 16px; }
+.blueprint-shortages { margin: 4px 0 0; padding-left: 18px; }
+.blueprint-shortages li { margin-bottom: 4px; }
+.blueprint-variant { margin: 0; padding-left: 20px; }
+.blueprint-variant li { margin-bottom: 4px; }
+.ai-draft__created { padding-left: 20px; }
+.ai-audit { margin-top: 16px; }
+/* WCAG 2.2 AA (như T27/T28): chữ phụ, bộ đếm ký tự (#969da6 ≈ 2.7:1) → #475569; nút nguy hiểm viền → #cf1322 */
+.t29-contrast .ant-typography-secondary, .t29-contrast .ant-input-data-count, .t29-contrast .muted { color: #475569; }
+.t29-contrast .ant-btn-dangerous.ant-btn-variant-outlined:not(:disabled) { color: #cf1322; border-color: #cf1322; }
+.t29-contrast .ant-select-placeholder, .t29-contrast input::placeholder, .t29-contrast textarea::placeholder { color: #64748b; }
